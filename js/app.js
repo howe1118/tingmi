@@ -58,8 +58,8 @@
     var t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
     document.body.appendChild(t); setTimeout(function () { t.remove(); }, 1900);
   }
-  function copyText(text) {
-    function done() { toast('已複製，可以貼到官方 LINE'); }
+  function copyText(text, msg) {
+    function done() { toast(msg || '已複製，可以貼到官方 LINE'); }
     function fallback() {
       var t = document.createElement('textarea'); t.value = text; t.setAttribute('readonly', '');
       t.style.position = 'fixed'; t.style.top = '0'; t.style.opacity = '0';
@@ -495,6 +495,7 @@
         })
       }).then(function (r) { return r.json(); }).then(function (res) {
         if (!res.ok) { btn.disabled = false; btn.textContent = '送出訂單'; show(res.error || '送出失敗，請再試一次'); return loadInventory().then(function () { }); }
+        res.order.phone = phone; // 只存在客人自己的瀏覽器，給「我已付款」帶入
         sessionStorage.setItem('tingmi_last_order', JSON.stringify(res.order));
         cartSave([]);
         loadInventory().then(function () { location.hash = '#/done/' + res.order.id; });
@@ -519,10 +520,88 @@
       (o.grand != null ? '<div class="cart-sum sub"><span>運費</span><b>' + (o.shipping ? money(o.shipping) : '免運') + '</b></div>' +
         '<div class="cart-sum"><span>應付金額</span><b>' + money(o.grand) + '</b></div>' : '') +
       (o.mixed ? '<p class="cart-note">寄送方式：' + (o.shipTogether ? '等預購到齊一起寄' : '現貨先寄，預購到了再寄') + '</p>' : '') +
-      '<p class="cart-note">我們確認訂單後，會通知轉帳帳號。現貨約 3 個工作日出貨，預購 7～30 天。</p>' +
-      '<button type="button" class="btn primary block" id="doneLine">傳訂單編號給官方 LINE（加快確認）</button>' +
+      '<p class="cart-note">現貨約 3 個工作日出貨，預購 7～30 天。</p>' +
+      payInfo(o.grand != null ? o.grand : o.total) +
+      payForm(o.id, o.phone || '', o.grand != null ? o.grand : o.total) +
+      '<button type="button" class="btn ghost block" id="doneLine" style="margin-top:14px">有問題？傳訂單給官方 LINE</button>' +
       '<a class="btn ghost block" href="#/shop" style="margin-top:8px">繼續逛逛</a></div>' +
       '<script type="text/plain" id="doneText">' + esc(text) + '</script>';
+  }
+
+  // ---------- 付款資訊與「我已付款」 ----------
+  var PAY = {
+    deadline: '請於下單隔日中午 12:00 前完成付款並回報。未付款＝訂單不成立。',
+    banks: [
+      { title: '網銀／ATM 轉帳', bank: '台灣銀行', code: '004', acct: '249001015965' },
+      { title: '無卡匯款', bank: '中國信託', code: '822', acct: '026540253456', note: '無卡匯款請拍下明細，回報時在備註寫上存款時間。' }
+    ],
+    wallets: ['LINE Pay', '街口支付', '台灣 Pay', '全支付'],
+    qrPage: 'https://tingmi-payment-guide.ben08040909.chatgpt.site/#digital'
+  };
+  var PAY_METHODS = ['網銀／ATM 轉帳', '無卡匯款', 'LINE Pay', '街口支付', '台灣 Pay', '全支付'];
+  function payInfo(amount) {
+    return '<section class="pay"><h2>付款方式</h2>' +
+      (amount ? '<p class="pay-amt">應付金額 <b>' + money(amount) + '</b></p>' : '') +
+      '<p class="pay-due">' + PAY.deadline + '</p>' +
+      PAY.banks.map(function (b) {
+        return '<div class="pay-card"><h3>' + b.title + '</h3>' +
+          '<div class="pay-row"><span>' + b.bank + '（銀行代號）</span><b>' + b.code + '</b><button type="button" class="pay-copy" data-copy="' + b.code + '">複製</button></div>' +
+          '<div class="pay-row"><span>帳號</span><b>' + b.acct + '</b><button type="button" class="pay-copy" data-copy="' + b.acct + '">複製</button></div>' +
+          (b.note ? '<p class="hint">' + b.note + '</p>' : '') + '</div>';
+      }).join('') +
+      '<div class="pay-card"><h3>電子支付</h3><p>' + PAY.wallets.join('、') + '</p>' +
+      '<a class="btn ghost block" href="' + PAY.qrPage + '" target="_blank" rel="noopener">開啟付款 QR Code</a></div></section>';
+  }
+  function payForm(id, phone, amount) {
+    return '<form class="checkout payform" id="payForm" novalidate><h3>付款完成後，請按這裡回報</h3>' +
+      '<div class="two"><label>訂單編號<input name="id" maxlength="11" required placeholder="TM開頭" value="' + esc(id || '') + '"></label>' +
+      '<label>下單手機<input name="phone" type="tel" inputmode="numeric" maxlength="12" required placeholder="09xxxxxxxx" value="' + esc(phone || '') + '"></label></div>' +
+      '<label>付款方式<select name="method" required><option value="">請選擇</option>' +
+      PAY_METHODS.map(function (m) { return '<option>' + m + '</option>'; }).join('') + '</select></label>' +
+      '<div class="two"><label>轉出帳號末 5 碼<input name="last5" inputmode="numeric" maxlength="5" placeholder="電子支付可不填"></label>' +
+      '<label>付款金額<input name="amount" inputmode="numeric" maxlength="7" required value="' + (amount || '') + '"></label></div>' +
+      '<label>備註（選填）<input name="memo" maxlength="100" placeholder="例如：轉帳時間、帳戶名稱"></label>' +
+      '<div class="form-err" id="payErr" role="alert"></div>' +
+      '<button class="btn primary block" type="submit" id="payBtn">我已付款，送出回報</button></form>';
+  }
+  function bindPay() {
+    [].forEach.call(document.querySelectorAll('.pay-copy'), function (b) {
+      b.addEventListener('click', function () { copyText(b.dataset.copy, '已複製 ' + b.dataset.copy); b.textContent = '已複製'; setTimeout(function () { b.textContent = '複製'; }, 1500); });
+    });
+    var form = document.getElementById('payForm'); if (!form) return;
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var f = form.elements, err = document.getElementById('payErr');
+      function show(m, el) { err.textContent = m; if (el) el.focus(); }
+      var id = f.id.value.trim().toUpperCase(), phone = f.phone.value.replace(/[\s-]/g, ''), last5 = f.last5.value.trim();
+      var amount = Number(f.amount.value.replace(/[^\d]/g, ''));
+      if (!/^TM\d{9}$/.test(id)) return show('訂單編號格式不對，例如 TM261210001', f.id);
+      if (!/^09\d{8}$/.test(phone)) return show('手機號碼請填下單時的 09 開頭 10 碼', f.phone);
+      if (!f.method.value) return show('請選付款方式', f.method);
+      if (f.method.value === '網銀／ATM 轉帳' && !/^\d{5}$/.test(last5)) return show('請填轉出帳號的末 5 碼', f.last5);
+      if (last5 && !/^\d{5}$/.test(last5)) return show('末 5 碼要填 5 個數字', f.last5);
+      if (!(amount > 0)) return show('請填付款金額', f.amount);
+      if (!SHEET_API) return show(offlineMsg());
+      var btn = document.getElementById('payBtn'); btn.disabled = true; btn.textContent = '送出中…'; show('');
+      fetch(SHEET_API, {
+        method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'paid', id: id, phone: phone, method: f.method.value, last5: last5, amount: amount, memo: f.memo.value.trim() })
+      }).then(function (r) { return r.json(); }).then(function (res) {
+        if (!res.ok) { btn.disabled = false; btn.textContent = '我已付款，送出回報'; return show(res.error || '送出失敗，請再試一次'); }
+        form.outerHTML = '<div class="pay-ok"><div class="done-mark" aria-hidden="true">✓</div><h3>已收到您的付款回報</h3>' +
+          '<p>訂單 ' + esc(id) + '，我們核對入帳後就會安排出貨，謝謝您！</p></div>';
+      }).catch(function () {
+        btn.disabled = false; btn.textContent = '我已付款，送出回報';
+        show('網路不穩，回報沒有送出，請再按一次。');
+      });
+    });
+  }
+  function viewPay(params) {
+    var o = null; try { o = JSON.parse(sessionStorage.getItem('tingmi_last_order') || 'null'); } catch (e) { }
+    var id = params.id || (o && o.id) || '', phone = (o && o.id === id && o.phone) || '';
+    var amount = o && o.id === id ? (o.grand != null ? o.grand : o.total) : '';
+    return '<div class="section"><div class="section-head"><h2>付款回報<span class="en">Payment</span></h2></div></div>' +
+      '<div class="done" style="padding-top:0">' + payInfo(amount) + payForm(id, phone, amount) + '</div>';
   }
 
   // ---------- LINE 視窗 ----------
@@ -572,6 +651,9 @@
       tab = 'cart'; app.innerHTML = viewDone(parts[1]); title = '訂單已送出｜TingMi 庭秘';
       var dl = document.getElementById('doneLine');
       if (dl) dl.addEventListener('click', function () { openLine(document.getElementById('doneText').textContent); });
+      bindPay();
+    } else if (parts[0] === 'pay') {
+      tab = 'cart'; app.innerHTML = viewPay(params); bindPay(); title = '付款回報｜TingMi 庭秘';
     } else {
       app.innerHTML = viewHome();
     }
