@@ -260,9 +260,11 @@
     if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(copyText).then(done, fallback);
     else fallback();
     function fallback() {
-      var t = document.createElement('textarea'); t.value = copyText; t.style.position = 'fixed'; t.style.opacity = '0';
-      document.body.appendChild(t); t.select();
-      try { document.execCommand('copy'); done(); } catch (err) { toast('無法自動複製，請截圖記下規格'); }
+      var t = document.createElement('textarea'); t.value = copyText; t.setAttribute('readonly', '');
+      t.style.position = 'fixed'; t.style.top = '0'; t.style.opacity = '0';
+      document.body.appendChild(t); t.focus(); t.select(); t.setSelectionRange(0, copyText.length);
+      var ok = false; try { ok = document.execCommand('copy'); } catch (err) { ok = false; }
+      if (ok) done(); else toast('無法自動複製，請長按上方訊息選取複製');
       document.body.removeChild(t);
     }
   });
