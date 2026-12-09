@@ -201,7 +201,10 @@
       '<div class="store-row"><b>營業時間</b><span>14:00～22:00</span></div>' +
       '<div class="store-row"><b>客服</b><span>官方 LINE @tingmi20</span></div>' +
       '</div>' +
-      '<div class="channel-list"><div class="channel"><strong>門市</strong>一中街試穿</div><div class="channel"><strong>直播</strong>新款搶先看</div><div class="channel"><strong>官網</strong>購物車下單</div></div>' +
+      '<div class="channel-list">' +
+        '<a class="channel" href="https://www.google.com/maps/search/?api=1&amp;query=' + encodeURIComponent('台中市北區一中街160-20號') + '" target="_blank" rel="noopener"><strong>門市</strong>一中街試穿<span class="go">導航 ›</span></a>' +
+        '<a class="channel" href="' + (CFG.liveUrl || LINE_URL) + '" target="_blank" rel="noopener"><strong>直播</strong>新款搶先看<span class="go">' + (CFG.liveUrl ? '看直播' : '加 LINE 收通知') + ' ›</span></a>' +
+        '<a class="channel" href="#/shop"><strong>官網</strong>購物車下單<span class="go">逛商品 ›</span></a></div>' +
       '<a class="btn primary block" href="' + LINE_URL + '" target="_blank" rel="noopener">加官方 LINE 問尺寸、現貨</a></div></section>';
   }
 
