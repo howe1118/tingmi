@@ -1,8 +1,11 @@
 (function () {
   'use strict';
 
-  var STORE_URL = 'https://myship.7-11.com.tw/general/detail/GM2612040683701';
-  var LINE_URL = 'https://line.me/R/ti/p/@tingmi20';
+  // 第一版：官方 LINE 私訊下單，確認後轉帳付款（見 SPEC.md）。不導向賣貨便。
+  var LINE_ID = '@tingmi20';
+  var LINE_URL = 'https://line.me/R/ti/p/' + encodeURIComponent(LINE_ID);
+  // LINE URL scheme：開啟官方帳號聊天室並帶入訊息（手機 LINE 適用）
+  function lineMessageUrl(text) { return 'https://line.me/R/oaMessage/' + encodeURIComponent(LINE_ID) + '/?' + encodeURIComponent(text); }
   var CATEGORIES = ['洋裝', '套裝', '上衣', '外套', '褲子'];
   var CAT_EN = { '洋裝': 'Dresses', '套裝': 'Sets', '上衣': 'Tops', '外套': 'Outer', '褲子': 'Pants' };
   var PRODUCTS = window.TINGMI_PRODUCTS || [];
@@ -71,7 +74,7 @@
       '<div class="hb-zh">庭　秘</div>' +
       '<div class="hb-rule" aria-hidden="true"><i></i></div>' +
       '<p class="hb-tag">純慾・都市・質感女裝</p>' +
-      '<p class="hb-sub">台中一中街門市｜直播｜賣貨便<br>全館預購中・預計 7～30 天出貨</p>' +
+      '<p class="hb-sub">台中一中街門市｜直播｜官方 LINE 下單<br>全館預購中・預計 7～30 天出貨</p>' +
       '<div class="hb-cta"><a class="btn primary" href="#/shop">逛全部商品</a><a class="btn ghost" href="#/search">輸入貨號找款</a></div>' +
       '</div></section>' +
 
@@ -92,7 +95,7 @@
       '<div class="store-row"><b>營業時間</b><span><span class="todo">待提供</span></span></div>' +
       '<div class="store-row"><b>現貨詢問</b><span>官方 LINE @tingmi20</span></div>' +
       '</div>' +
-      '<div class="channel-list"><div class="channel"><strong>門市</strong>一中街試穿</div><div class="channel"><strong>直播</strong>新款搶先看</div><div class="channel"><strong>賣貨便</strong>7-11 取貨</div></div>' +
+      '<div class="channel-list"><div class="channel"><strong>門市</strong>一中街試穿</div><div class="channel"><strong>直播</strong>新款搶先看</div><div class="channel"><strong>LINE</strong>私訊下單</div></div>' +
       '<a class="btn primary block" href="' + LINE_URL + '" target="_blank" rel="noopener">加官方 LINE 問現貨</a></div></section>';
   }
 
@@ -119,7 +122,7 @@
       '<input id="q" type="search" inputmode="search" enterkeyhint="search" placeholder="輸入貨號，例如 5923" value="' + esc(q) + '" aria-label="搜尋貨號或商品名稱">' +
       '<button class="btn primary" type="submit">搜尋</button></form></div>' +
       (q ? '<p class="search-hint">「' + esc(q) + '」找到 ' + res.length + ' 款</p>' + grid(res)
-         : '<p class="search-hint">貨號可以在直播或賣貨便商品名稱後面的 # 看到。</p>');
+         : '<p class="search-hint">貨號可以在直播或商品名稱後面的 # 看到。</p>');
   }
 
   function viewProduct(sku) {
@@ -148,18 +151,19 @@
 
       (hasSize ? '<div class="opt-group"><div class="opt-label">尺寸 <span id="sizePicked">請選擇</span></div><div class="opt-list" id="sizes">' +
         p.sizes.map(function (s) { return '<button type="button" class="opt" data-size="' + esc(s) + '">' + esc(s) + '</button>'; }).join('') + '</div></div>'
-        : '<div class="opt-group"><div class="opt-label">尺寸</div><div class="opt-note">賣貨便未分尺寸，尺寸細節請私訊官方 LINE 確認。</div></div>') +
+        : '<div class="opt-group"><div class="opt-label">尺寸</div><div class="opt-note">目前未分尺寸，尺寸細節請私訊官方 LINE 確認。</div></div>') +
       (notes.length ? '<div class="opt-note">規格備註：' + esc(notes.join('、')) + '</div>' : '') +
 
       '<dl class="spec-table">' +
       '<div><dt>販售狀態</dt><dd>預購中（預計 7～30 天出貨）</dd></div>' +
-      '<div><dt>賣場規格</dt><dd>' + esc(p.variants.map(function (v) { return v.label; }).join('、')) + '</dd></div>' +
+      '<div><dt>可選規格</dt><dd>' + esc(p.variants.map(function (v) { return v.label; }).join('、')) + '</dd></div>' +
       '<div><dt>材質／彈性</dt><dd class="muted">待核對，請私訊官方 LINE</dd></div>' +
-      '<div><dt>下單方式</dt><dd>於 7-11 賣貨便下單，付款與取貨由賣貨便處理</dd></div>' +
+      '<div><dt>下單方式</dt><dd>官方 LINE @tingmi20 私訊下單</dd></div>' +
+      '<div><dt>付款方式</dt><dd>訂單確認後以轉帳付款</dd></div>' +
       '</dl></div></div>' +
 
       '<div class="pdp-cta"><div class="picked" id="pickedLine">請先選擇' + (hasSize ? '顏色和尺寸' : '顏色') + '</div>' +
-      '<button type="button" class="btn primary block" id="goBtn">前往賣貨便下單</button></div>';
+      '<button type="button" class="btn primary block" id="goBtn">LINE 私訊下單</button></div>';
   }
 
   // ---------- 商品頁互動 ----------
@@ -198,7 +202,7 @@
       var line = document.getElementById('pickedLine');
       line.classList.remove('warn');
       var v = variant();
-      line.textContent = v ? '已選：' + state.color + (hasSize ? ' / ' + state.size : '') + '（到賣貨便請再選一次）'
+      line.textContent = v ? '已選：' + state.color + (hasSize ? ' / ' + state.size : '') + ''
                            : !state.color ? '請先選擇' + (hasSize && !state.size ? '顏色和尺寸' : '顏色')
                            : '已選 ' + state.color + '，請再選擇尺寸';
     }
@@ -219,7 +223,7 @@
       var v = variant();
       if (!v) {
         var line = document.getElementById('pickedLine');
-        line.textContent = '請先選擇' + (!state.color ? '顏色' : '尺寸') + '，再前往賣貨便';
+        line.textContent = '請先選擇' + (!state.color ? '顏色' : '尺寸') + '，再用 LINE 下單';
         line.classList.add('warn');
         (document.getElementById(!state.color ? 'colors' : 'sizes') || document.body).scrollIntoView({ behavior: 'smooth', block: 'center' });
         return;
@@ -233,13 +237,16 @@
   var modal = document.getElementById('goModal');
   var copyText = '';
   function openGo(p, v) {
-    var storeLabel = v.label + '【預購】';
-    copyText = '【' + p.name + '】#' + p.sku + '　規格：' + storeLabel + '　' + money(p.price);
-    document.getElementById('goSummary').innerHTML =
-      '<div>' + esc('【' + p.name + '】#' + p.sku) + '</div>' +
-      '<div>你選的是：<span class="big">' + esc(v.color + (v.size ? ' / ' + v.size : '')) + '</span></div>' +
-      '<div class="muted" style="font-size:13px">在賣貨便請點選「' + esc(storeLabel) + '」</div>';
-    document.getElementById('goLink').href = STORE_URL;
+    copyText = '您好，我想預購：\n' +
+      p.title + ' #' + p.sku + '\n' +
+      '顏色：' + v.color + '\n' +
+      (v.size ? '尺寸：' + v.size + '\n' : '') +
+      (v.note ? '備註：' + v.note + '\n' : '') +
+      '數量：1\n' +
+      '售價：' + money(p.price) + '\n' +
+      '麻煩幫我確認訂單和轉帳資訊，謝謝！';
+    document.getElementById('goMsg').textContent = copyText;
+    document.getElementById('goLink').href = lineMessageUrl(copyText);
     modal.hidden = false;
     document.getElementById('goLink').focus();
   }
@@ -249,7 +256,7 @@
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !modal.hidden) closeGo(); });
   document.getElementById('goLink').addEventListener('click', function () { setTimeout(closeGo, 300); });
   document.getElementById('goCopy').addEventListener('click', function () {
-    function done() { toast('已複製，到賣貨便可以對照'); }
+    function done() { toast('已複製，貼到官方 LINE 就能下單'); }
     if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(copyText).then(done, fallback);
     else fallback();
     function fallback() {

@@ -253,6 +253,11 @@ main { max-width: 1080px; margin: 0 auto; outline: none; min-height: 60vh; }
 .modal-lead { font-size: 14px; margin: 0 0 12px; color: var(--ink-2); }
 .pick-summary { background: var(--bg); border: 1px dashed var(--nude); border-radius: 12px; padding: 12px 14px; font-size: 14.5px; }
 .pick-summary .big { font-size: 17px; font-weight: 700; color: var(--rose); }
+.order-msg {
+  margin: 0; white-space: pre-wrap; font-family: var(--sans); font-size: 14px; line-height: 1.7;
+  background: var(--bg); border: 1px dashed var(--nude); border-radius: 12px; padding: 12px 14px;
+}
+.modal-foot { font-size: 12px; color: var(--muted); margin: 10px 0 0; text-align: center; }
 .go-steps { font-size: 13.5px; color: var(--ink-2); padding-left: 20px; margin: 14px 0 16px; }
 .modal-actions { display: grid; gap: 8px; }
 .modal-close { position: absolute; right: 12px; top: 10px; width: 36px; height: 36px; border: 0; background: none; font-size: 24px; cursor: pointer; color: var(--muted); }

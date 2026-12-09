@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>TingMi 庭秘｜質感女裝・全館預購</title>
-  <meta name="description" content="TingMi 庭秘女裝，台中一中街門市、直播與賣貨便。純慾與都市穿搭，全館預購，預計 7～30 天出貨。">
+  <meta name="description" content="TingMi 庭秘女裝，台中一中街門市與直播。純慾與都市穿搭，全館預購，官方 LINE 私訊下單，預計 7～30 天出貨。">
   <meta name="theme-color" content="#f6f0ea">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -26,9 +26,9 @@
 
   <footer class="site-footer">
     <img class="footer-logo" src="images/brand/logo.png" alt="TingMi 庭秘" width="788" height="478">
-    <p>全館預購，下單後預計 7～30 天出貨。訂單、付款與取貨由 7-11 賣貨便處理。</p>
+    <p>全館預購，預計 7～30 天出貨。請透過官方 LINE 私訊下單，確認訂單後以轉帳付款。</p>
     <p>想問現貨、尺寸或顏色，歡迎私訊官方 LINE <a href="https://line.me/R/ti/p/@tingmi20" target="_blank" rel="noopener">@tingmi20</a>。</p>
-    <p class="muted">本網站為本機預覽版，商品資料以賣貨便賣場為準。</p>
+    <p class="muted">本網站為本機預覽版，實際價格與規格以官方 LINE 客服確認為準。</p>
   </footer>
 
   <nav class="tabbar" aria-label="主要選單">
@@ -40,18 +40,19 @@
 
   <div class="modal" id="goModal" hidden>
     <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="goTitle">
-      <h2 id="goTitle">前往賣貨便前，請先記下規格</h2>
-      <p class="modal-lead">賣貨便<b>不會</b>自動帶入你在這裡選的顏色和尺寸，到賣場後請再選一次：</p>
-      <div class="pick-summary" id="goSummary"></div>
+      <h2 id="goTitle">用官方 LINE 私訊下單</h2>
+      <p class="modal-lead">已幫你寫好下單訊息，傳給官方 LINE <b>@tingmi20</b> 就可以：</p>
+      <pre class="order-msg" id="goMsg"></pre>
       <ol class="go-steps">
-        <li>在賣貨便賣場找到這件商品（可用貨號找）</li>
-        <li>重新選擇上面的規格</li>
-        <li>加入購物車或直接結帳，付款與取貨都在賣貨便完成</li>
+        <li>按下方按鈕開啟官方 LINE，訊息會自動帶入（手機 LINE 適用）</li>
+        <li>確認顏色、尺寸、數量後送出，客服會回覆訂單確認</li>
+        <li>確認後以轉帳付款，客服會在 LINE 提供轉帳資訊</li>
       </ol>
       <div class="modal-actions">
-        <button type="button" class="btn ghost" id="goCopy">複製商品與規格</button>
-        <a class="btn primary" id="goLink" href="#" target="_blank" rel="noopener">我記下了，前往賣貨便</a>
+        <a class="btn primary" id="goLink" href="#" target="_blank" rel="noopener">開啟官方 LINE @tingmi20</a>
+        <button type="button" class="btn ghost" id="goCopy">複製下單訊息</button>
       </div>
+      <p class="modal-foot">用電腦看的話，請先複製訊息，再用手機 LINE 搜尋 @tingmi20 貼上。</p>
       <button type="button" class="modal-close" id="goClose" aria-label="關閉">×</button>
     </div>
   </div>
