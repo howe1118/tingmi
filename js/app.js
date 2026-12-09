@@ -537,13 +537,10 @@
     ],
     // link：店家提供的付款連結（手機點了會直接開 App）；沒有就只顯示 QR Code
     wallets: [
-      { name: 'LINE Pay', img: 'images/pay/line-pay.jpeg', app: 'LINE Pay', link: '' },
-      { name: '街口支付', img: 'images/pay/jkopay.jpeg', app: '街口', link: '' },
-      { name: '台灣 Pay', img: 'images/pay/taiwan-pay.jpeg', app: '台灣 Pay 或銀行 App', link: '' },
-      { name: '全支付', img: 'images/pay/pxpay.jpeg', app: '全支付', link: '' }
+      { name: 'LINE Pay', img: 'images/pay/line-pay.jpeg', app: 'LINE Pay', link: '' }
     ]
   };
-  var PAY_METHODS = ['網銀／ATM 轉帳', '無卡匯款', 'LINE Pay', '街口支付', '台灣 Pay', '全支付'];
+  var PAY_METHODS = ['網銀／ATM 轉帳', '無卡匯款', 'LINE Pay'];
   function payInfo(amount) {
     return '<section class="pay"><h2>付款方式</h2>' +
       (amount ? '<p class="pay-amt">應付金額 <b>' + money(amount) + '</b></p>' : '') +
@@ -554,7 +551,7 @@
           '<div class="pay-row"><span>帳號</span><b>' + b.acct + '</b><button type="button" class="pay-copy" data-copy="' + b.acct + '">複製</button></div>' +
           (b.note ? '<p class="hint">' + b.note + '</p>' : '') + '</div>';
       }).join('') +
-      '<div class="pay-card"><h3>電子支付</h3>' +
+      '<div class="pay-card"><h3>LINE Pay</h3>' +
       '<p class="hint">用手機付款：先按「儲存 QR Code」把圖存到相簿，打開付款 App 的「掃描」，再從相簿選這張圖。用電腦看的話，直接拿手機掃畫面就好。</p>' +
       PAY.wallets.map(function (w) {
         return '<details class="pay-qr"><summary>' + w.name + '</summary>' +
