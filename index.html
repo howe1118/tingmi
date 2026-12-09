@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>TingMi 庭秘｜質感女裝・全館預購</title>
+  <meta name="description" content="TingMi 庭秘女裝，台中一中街門市、直播與賣貨便。純慾與都市穿搭，全館預購，預計 7～30 天出貨。">
+  <meta name="theme-color" content="#f6f0ea">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Noto+Serif+TC:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="wordmark" href="#/" aria-label="TingMi 庭秘 首頁">
+      <span class="wm-en">TingMi</span><span class="wm-zh">庭秘</span>
+    </a>
+    <a class="icon-btn" href="#/search" aria-label="搜尋貨號或商品">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M16.5 16.5 21 21" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </a>
+  </header>
+  <div class="notice-bar">全館預購・7～30 天出貨・現貨問 LINE <b>@tingmi20</b></div>
+
+  <main id="app" tabindex="-1"></main>
+
+  <footer class="site-footer">
+    <div class="wordmark small"><span class="wm-en">TingMi</span><span class="wm-zh">庭秘</span></div>
+    <p>全館預購，下單後預計 7～30 天出貨。訂單、付款與取貨由 7-11 賣貨便處理。</p>
+    <p>想問現貨、尺寸或顏色，歡迎私訊官方 LINE <a href="https://line.me/R/ti/p/@tingmi20" target="_blank" rel="noopener">@tingmi20</a>。</p>
+    <p class="muted">本網站為本機預覽版，商品資料以賣貨便賣場為準。</p>
+  </footer>
+
+  <nav class="tabbar" aria-label="主要選單">
+    <a href="#/" data-tab="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><span>首頁</span></a>
+    <a href="#/shop" data-tab="shop"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="13" y="4" width="7" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="4" y="13" width="7" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="13" y="13" width="7" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span>分類</span></a>
+    <a href="#/search" data-tab="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M16.5 16.5 21 21" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>搜尋</span></a>
+    <a href="https://line.me/R/ti/p/@tingmi20" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4c-4.7 0-8.5 3-8.5 6.8 0 3.4 3 6.2 7.1 6.7l-.5 2.8 3.6-2.7c3.7-.6 6.8-3.4 6.8-6.8C20.5 7 16.7 4 12 4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><span>LINE</span></a>
+  </nav>
+
+  <div class="modal" id="goModal" hidden>
+    <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="goTitle">
+      <h2 id="goTitle">前往賣貨便前，請先記下規格</h2>
+      <p class="modal-lead">賣貨便<b>不會</b>自動帶入你在這裡選的顏色和尺寸，到賣場後請再選一次：</p>
+      <div class="pick-summary" id="goSummary"></div>
+      <ol class="go-steps">
+        <li>在賣貨便賣場找到這件商品（可用貨號找）</li>
+        <li>重新選擇上面的規格</li>
+        <li>加入購物車或直接結帳，付款與取貨都在賣貨便完成</li>
+      </ol>
+      <div class="modal-actions">
+        <button type="button" class="btn ghost" id="goCopy">複製商品與規格</button>
+        <a class="btn primary" id="goLink" href="#" target="_blank" rel="noopener">我記下了，前往賣貨便</a>
+      </div>
+      <button type="button" class="modal-close" id="goClose" aria-label="關閉">×</button>
+    </div>
+  </div>
+
+  <script src="data/products.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
