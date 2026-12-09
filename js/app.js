@@ -33,7 +33,12 @@
     for (var i = 0; i < PRODUCTS.length; i++) if (PRODUCTS[i].sku.toUpperCase() === k) return PRODUCTS[i];
     return null;
   }
-  function cover(p) { return p.photos && p.photos.length ? p.photos[0].src : ''; }
+  // 封面：試算表「封面（第幾張）」指定的那張，沒填就用第 1 張
+  function cover(p) {
+    if (!p.photos || !p.photos.length) return '';
+    var i = Math.min(Math.max((p.cover | 0) - 1, 0), p.photos.length - 1);
+    return p.photos[i].src;
+  }
   function modelPhoto(p, n) {
     var list = (p.photos || []).filter(function (x) { return !x.flat; });
     return list.length ? list[Math.min(n || 0, list.length - 1)].src : cover(p);
@@ -587,7 +592,7 @@
       var photos = sp.photos && sp.photos.length
         ? sp.photos.map(function (x) { return { src: x.src, color: x.color || '', flat: false }; })
         : (lp ? lp.photos : []);
-      return { sku: sp.sku, name: sp.name, category: sp.category, price: sp.price, desc: sp.desc || '', colors: colors, sizes: sizes, variants: variants, photos: photos };
+      return { sku: sp.sku, name: sp.name, category: sp.category, price: sp.price, desc: sp.desc || '', cover: sp.cover || 1, colors: colors, sizes: sizes, variants: variants, photos: photos };
     });
     INV = inv;
     SETTINGS = { acceptOrders: !res.settings || res.settings.acceptOrders !== false, cod: !!(res.settings && res.settings.cod) };
