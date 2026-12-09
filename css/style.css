@@ -351,3 +351,7 @@ main { max-width: 1080px; margin: 0 auto; outline: none; min-height: 60vh; }
 
 /* 試算表後台的商品說明 */
 .pdp-desc { margin: 8px 0 4px; font-size: 14px; line-height: 1.7; color: var(--ink, #333); white-space: pre-line; }
+
+.cart-sum.sub{border-top:0;margin-top:2px;margin-bottom:0;padding-top:2px;padding-bottom:2px;font-size:14px;color:var(--muted,#7a6a6e)}
+.cart-sum.sub b{font-weight:500;font-size:15px}
+.cart-note.free{color:var(--rose,#b5677a);font-weight:600}

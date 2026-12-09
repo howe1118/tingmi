@@ -11,7 +11,9 @@
   var API = '/api';
   var CFG = window.TINGMI_CONFIG || {};
   var SHEET_API = String(CFG.sheetApi || '').trim();   // 有填：商品、庫存、訂單都走 Google 試算表後台
-  var SETTINGS = { acceptOrders: true, cod: false };
+  var SETTINGS = { acceptOrders: true, cod: false, shipFree: 2000, shipFee: 60 };
+  // 運費：滿門檻免運，否則收運費（門檻與運費在試算表「設定」分頁改）
+  function shipFor(total) { return SETTINGS.shipFee > 0 && total > 0 && total < SETTINGS.shipFree ? SETTINGS.shipFee : 0; }
   var SIZE_ORDER = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'F'];
   var CATEGORIES = ['洋裝', '套裝', '上衣', '外套', '褲子'];
   var CAT_EN = { '洋裝': 'Dresses', '套裝': 'Sets', '上衣': 'Tops', '外套': 'Outer', '褲子': 'Pants' };
@@ -398,13 +400,17 @@
   function cartText(lines, header) {
     return (header || '您好，我想下單：') + '\n' + lines.map(function (l, i) {
       return (i + 1) + '. ' + l.p.name + ' #' + l.p.sku + '｜' + l.v.label + '｜' + (l.s.mode === 'stock' ? '現貨' : '預購') + '｜× ' + l.it.qty + '｜' + money(l.subtotal);
-    }).join('\n') + '\n合計：' + money(lines.reduce(function (n, l) { return n + l.subtotal; }, 0));
+    }).join('\n') + (function () {
+      var s = lines.reduce(function (n, l) { return n + l.subtotal; }, 0), sh = shipFor(s);
+      return '\n商品合計：' + money(s) + '\n運費：' + (sh ? money(sh) : '免運') + '\n應付金額：' + money(s + sh);
+    })();
   }
   function viewCart() {
     var lines = cartLines();
     if (!lines.length) return '<div class="section"><div class="section-head"><h2>購物車<span class="en">Cart</span></h2></div></div>' +
       '<p class="empty">購物車是空的。<br><a class="btn primary" href="#/shop" style="margin-top:14px">去逛逛</a></p>';
     var total = lines.reduce(function (n, l) { return n + (l.ok ? l.subtotal : 0); }, 0);
+    var ship = shipFor(total);
     var hasStock = lines.some(function (l) { return l.s.mode === 'stock'; });
     var hasPre = lines.some(function (l) { return l.s.mode === 'preorder'; });
     var bad = lines.filter(function (l) { return !l.ok; });
@@ -419,8 +425,11 @@
           '<div class="ci-row">' + stepper('c' + i, l.it.qty, Math.max(1, l.max)) + '<b>' + money(l.subtotal) + '</b></div>' +
           '<button type="button" class="ci-del" data-del="' + i + '">移除</button></div></li>';
       }).join('') + '</ul>' +
-      '<div class="cart-sum"><span>商品合計</span><b>' + money(total) + '</b></div>' +
-      '<p class="cart-note">運費、轉帳帳號會在確認訂單後通知您。</p>' +
+      '<div class="cart-sum sub"><span>商品合計</span><b>' + money(total) + '</b></div>' +
+      '<div class="cart-sum sub"><span>運費（7-11 店到店）</span><b>' + (ship ? money(ship) : '免運') + '</b></div>' +
+      '<div class="cart-sum"><span>應付金額</span><b>' + money(total + ship) + '</b></div>' +
+      (ship ? '<p class="cart-note free">再買 ' + money(SETTINGS.shipFree - total) + ' 就免運（滿 ' + money(SETTINGS.shipFree) + ' 免運）</p>' : '') +
+      '<p class="cart-note">轉帳帳號會在確認訂單後通知您。</p>' +
 
       '<form class="checkout" id="checkout" novalidate>' +
       '<h3>收件資料（7-11 門市取貨）</h3>' +
@@ -433,7 +442,7 @@
       '<label>備註（選填）<textarea name="note" maxlength="300" rows="2"></textarea></label>' +
       (hasStock && hasPre ? '<fieldset class="ship"><legend>現貨和預購一起買，要怎麼寄？</legend>' +
         '<label><input type="radio" name="ship" value="together" checked> 等預購到齊一起寄</label>' +
-        '<label><input type="radio" name="ship" value="separate"> 現貨先寄，預購到了再寄（運費客服確認）</label></fieldset>' : '') +
+        '<label><input type="radio" name="ship" value="separate"> 現貨先寄，預購到了再寄（第二次寄送的運費由客服確認）</label></fieldset>' : '') +
       '<fieldset class="ship"><legend>付款方式</legend><label><input type="radio" name="payment" value="transfer" checked> 銀行轉帳（訂單確認後通知帳號）</label>' +
       (SETTINGS.cod ? '<label><input type="radio" name="payment" value="cod"> 7-11 取貨付款</label>' : '') + '</fieldset>' +
       '<label class="agree"><input type="checkbox" name="agree"> 我同意 TingMi 庭秘使用以上姓名、手機與門市資料處理這筆訂單和出貨，不會提供給無關的第三方。</label>' +
@@ -500,15 +509,17 @@
     if (!o || o.id !== id) return '<p class="empty">找不到這筆訂單資訊。<br>有問題請私訊官方 LINE @tingmi20。</p>';
     var text = '您好，我在官網下單了，訂單編號：' + o.id + '\n' + o.items.map(function (it, i) {
       return (i + 1) + '. ' + it.name + ' #' + it.sku + '｜' + it.label + '｜× ' + it.qty;
-    }).join('\n') + '\n合計：' + money(o.total);
+    }).join('\n') + '\n應付金額：' + money(o.grand != null ? o.grand : o.total) + (o.shipping ? '（含運費 ' + money(o.shipping) + '）' : '');
     return '<div class="done"><div class="done-mark" aria-hidden="true">✓</div><h1>訂單已送出</h1>' +
       '<p>訂單編號 <b class="oid">' + esc(o.id) + '</b></p>' +
       '<ul class="done-list">' + o.items.map(function (it) {
         return '<li><span>' + esc(it.name) + ' #' + esc(it.sku) + '<br><small>' + esc(it.label) + '｜' + (it.type === 'stock' ? '現貨' : '預購') + '｜× ' + it.qty + '</small></span><b>' + money(it.subtotal) + '</b></li>';
       }).join('') + '</ul>' +
-      '<div class="cart-sum"><span>商品合計</span><b>' + money(o.total) + '</b></div>' +
+      '<div class="cart-sum sub"><span>商品合計</span><b>' + money(o.total) + '</b></div>' +
+      (o.grand != null ? '<div class="cart-sum sub"><span>運費</span><b>' + (o.shipping ? money(o.shipping) : '免運') + '</b></div>' +
+        '<div class="cart-sum"><span>應付金額</span><b>' + money(o.grand) + '</b></div>' : '') +
       (o.mixed ? '<p class="cart-note">寄送方式：' + (o.shipTogether ? '等預購到齊一起寄' : '現貨先寄，預購到了再寄') + '</p>' : '') +
-      '<p class="cart-note">我們確認訂單後，會通知運費與轉帳帳號。現貨約 3 個工作日出貨，預購 7～30 天。</p>' +
+      '<p class="cart-note">我們確認訂單後，會通知轉帳帳號。現貨約 3 個工作日出貨，預購 7～30 天。</p>' +
       '<button type="button" class="btn primary block" id="doneLine">傳訂單編號給官方 LINE（加快確認）</button>' +
       '<a class="btn ghost block" href="#/shop" style="margin-top:8px">繼續逛逛</a></div>' +
       '<script type="text/plain" id="doneText">' + esc(text) + '</script>';
@@ -595,7 +606,9 @@
       return { sku: sp.sku, name: sp.name, category: sp.category, price: sp.price, desc: sp.desc || '', cover: sp.cover || 1, colors: colors, sizes: sizes, variants: variants, photos: photos };
     });
     INV = inv;
-    SETTINGS = { acceptOrders: !res.settings || res.settings.acceptOrders !== false, cod: !!(res.settings && res.settings.cod) };
+    var rs = res.settings || {};
+    SETTINGS = { acceptOrders: rs.acceptOrders !== false, cod: !!rs.cod,
+      shipFree: typeof rs.shipFree === 'number' ? rs.shipFree : 2000, shipFee: typeof rs.shipFee === 'number' ? rs.shipFee : 60 };
     ONLINE = true;
   }
   function loadInventory() {
