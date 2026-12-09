@@ -53,7 +53,6 @@
 
   // ---------- 頁面 ----------
   function viewHome() {
-    var hero = bySku('5923') || PRODUCTS[0];
     var tiles = CATEGORIES.map(function (c) {
       var p = PRODUCTS.filter(function (x) { return x.category === c; })[0];
       return p ? '<a class="cat-tile" href="#/shop/' + encodeURIComponent(c) + '">' + imgTag(modelPhoto(p, 0), c) + '<span>' + esc(c) + '</span></a>' : '';
@@ -64,10 +63,17 @@
           '<span class="tryon-tag">穿搭示意</span><span class="tryon-cap">#' + esc(p.sku) + ' ' + esc(p.name) + '</span></a>';
       }).join('');
     return '' +
-      '<section class="hero">' + imgTag(modelPhoto(hero, 0), hero.title, true) +
-      '<div class="hero-text"><div class="hero-kicker">Winter Pre-order</div>' +
-      '<h1 class="hero-title">純慾・都市<br>質感女裝預購中</h1>' +
-      '<div class="hero-cta"><a class="btn light" href="#/shop">逛全部商品</a><a class="btn rose" href="#/search">輸入貨號找款</a></div></div></section>' +
+      '<section class="hero-brand" aria-label="TingMi 庭秘">' +
+      '<span class="hb-blob a" aria-hidden="true"></span><span class="hb-blob b" aria-hidden="true"></span><span class="hb-rose" aria-hidden="true"></span>' +
+      '<div class="hb-arch">' +
+      '<div class="hb-kicker">Winter Pre-order</div>' +
+      '<h1 class="hb-logo"><img src="images/brand/logo.png" alt="TingMi 庭秘" width="788" height="478"></h1>' +
+      '<div class="hb-zh">庭　秘</div>' +
+      '<div class="hb-rule" aria-hidden="true"><i></i></div>' +
+      '<p class="hb-tag">純慾・都市・質感女裝</p>' +
+      '<p class="hb-sub">台中一中街門市｜直播｜賣貨便<br>全館預購中・預計 7～30 天出貨</p>' +
+      '<div class="hb-cta"><a class="btn primary" href="#/shop">逛全部商品</a><a class="btn ghost" href="#/search">輸入貨號找款</a></div>' +
+      '</div></section>' +
 
       '<section class="section"><div class="section-head"><h2>分類<span class="en">Category</span></h2></div>' +
       '<div class="cat-tiles">' + tiles + '</div></section>' +
