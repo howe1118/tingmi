@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>TingMi 庭秘｜質感女裝・全館預購</title>
-  <meta name="description" content="TingMi 庭秘女裝，台中一中街門市與直播。純慾與都市穿搭，全館預購，官方 LINE 私訊下單，預計 7～30 天出貨。">
+  <title>TingMi 庭秘｜質感女裝</title>
+  <meta name="description" content="TingMi 庭秘女裝，台中一中街門市與直播。純慾與都市穿搭，現貨與預購，官網購物車下單，7-11 取貨。">
   <meta name="theme-color" content="#f6f0ea">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -19,38 +19,40 @@
     <a class="icon-btn" href="#/search" aria-label="搜尋貨號或商品">
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M16.5 16.5 21 21" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
     </a>
+    <a class="icon-btn cart-btn" href="#/cart" aria-label="購物車"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 7h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M9 9V6a3 3 0 0 1 6 0v3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span class="cart-count" data-cart-count hidden>0</span></a>
   </header>
-  <div class="notice-bar">全館預購・7～30 天出貨・現貨問 LINE <b>@tingmi20</b></div>
+  <div class="notice-bar">現貨約 3 個工作日・預購 7～30 天・客服 LINE <b>@tingmi20</b></div>
 
   <main id="app" tabindex="-1"></main>
 
   <footer class="site-footer">
     <img class="footer-logo" src="images/brand/logo.png" alt="TingMi 庭秘" width="788" height="478">
-    <p>全館預購，預計 7～30 天出貨。請透過官方 LINE 私訊下單，確認訂單後以轉帳付款。</p>
+    <p>現貨約 3 個工作日出貨，預購預計 7～30 天。可在官網購物車下單，或私訊官方 LINE；訂單確認後以轉帳付款，7-11 門市取貨。</p>
     <p>想問現貨、尺寸或顏色，歡迎私訊官方 LINE <a href="https://line.me/R/ti/p/@tingmi20" target="_blank" rel="noopener">@tingmi20</a>。</p>
-    <p class="muted">本網站為本機預覽版，實際價格與規格以官方 LINE 客服確認為準。</p>
+    <p class="muted">本網站為預覽版，實際價格、規格與庫存以客服確認為準。</p>
   </footer>
 
   <nav class="tabbar" aria-label="主要選單">
     <a href="#/" data-tab="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><span>首頁</span></a>
     <a href="#/shop" data-tab="shop"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="13" y="4" width="7" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="4" y="13" width="7" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="13" y="13" width="7" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span>分類</span></a>
     <a href="#/search" data-tab="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M16.5 16.5 21 21" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>搜尋</span></a>
+    <a href="#/cart" data-tab="cart" class="tab-cart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M9 9V6a3 3 0 0 1 6 0v3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>購物車</span><i class="cart-count" data-cart-count hidden>0</i></a>
     <a href="https://line.me/R/ti/p/@tingmi20" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4c-4.7 0-8.5 3-8.5 6.8 0 3.4 3 6.2 7.1 6.7l-.5 2.8 3.6-2.7c3.7-.6 6.8-3.4 6.8-6.8C20.5 7 16.7 4 12 4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><span>LINE</span></a>
   </nav>
 
   <div class="modal" id="goModal" hidden>
     <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="goTitle">
-      <h2 id="goTitle">用官方 LINE 私訊下單</h2>
-      <p class="modal-lead">已幫你寫好下單訊息，傳給官方 LINE <b>@tingmi20</b> 就可以：</p>
+      <h2 id="goTitle">傳給官方 LINE</h2>
+      <p class="modal-lead">已幫你寫好訊息，傳給官方 LINE <b>@tingmi20</b> 就可以：</p>
       <pre class="order-msg" id="goMsg"></pre>
       <ol class="go-steps">
         <li>按下方按鈕開啟官方 LINE，訊息會自動帶入（手機 LINE 適用）</li>
-        <li>確認顏色、尺寸、數量後送出，客服會回覆訂單確認</li>
-        <li>確認後以轉帳付款，客服會在 LINE 提供轉帳資訊</li>
+        <li>確認內容後送出，客服會回覆確認</li>
+        <li>確認後以轉帳付款，7-11 門市取貨</li>
       </ol>
       <div class="modal-actions">
         <a class="btn primary" id="goLink" href="#" target="_blank" rel="noopener">開啟官方 LINE @tingmi20</a>
-        <button type="button" class="btn ghost" id="goCopy">複製下單訊息</button>
+        <button type="button" class="btn ghost" id="goCopy">複製訊息</button>
       </div>
       <p class="modal-foot">用電腦看的話，請先複製訊息，再用手機 LINE 搜尋 @tingmi20 貼上。</p>
       <button type="button" class="modal-close" id="goClose" aria-label="關閉">×</button>

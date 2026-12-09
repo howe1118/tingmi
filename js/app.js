@@ -1,16 +1,23 @@
 (function () {
   'use strict';
 
-  // 第一版：官方 LINE 私訊下單，確認後轉帳付款（見 SPEC.md）。不導向賣貨便。
+  // 下單方式（見 SPEC.md）：
+  // - 購物車多款一起結帳，在官網填收件資料送出，由網站後台結單；付款只開放轉帳。
+  // - 保留「LINE 詢問／下單」：開啟官方 LINE 並帶入訊息。
+  // - 不導向賣貨便。
   var LINE_ID = '@tingmi20';
   var LINE_URL = 'https://line.me/R/ti/p/' + encodeURIComponent(LINE_ID);
-  // LINE URL scheme：開啟官方帳號聊天室並帶入訊息（手機 LINE 適用）
   function lineMessageUrl(text) { return 'https://line.me/R/oaMessage/' + encodeURIComponent(LINE_ID) + '/?' + encodeURIComponent(text); }
+  var API = '/api';
   var CATEGORIES = ['洋裝', '套裝', '上衣', '外套', '褲子'];
   var CAT_EN = { '洋裝': 'Dresses', '套裝': 'Sets', '上衣': 'Tops', '外套': 'Outer', '褲子': 'Pants' };
+  var SHIP_TEXT = { stock: '現貨約 3 個工作日出貨', preorder: '預購預計 7～30 天出貨' };
   var PRODUCTS = window.TINGMI_PRODUCTS || [];
+  var INV = {};            // 後台設定的庫存：{ sku: { 規格: { mode: preorder|stock|off, qty } } }
+  var ONLINE = false;      // 是否連得到網站後台（用 .bat 開啟時才有）
   var app = document.getElementById('app');
 
+  // ---------- 小工具 ----------
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
@@ -27,17 +34,95 @@
     var list = (p.photos || []).filter(function (x) { return !x.flat; });
     return list.length ? list[Math.min(n || 0, list.length - 1)].src : cover(p);
   }
+  function photoFor(p, color) {
+    var ph = (p.photos || []).filter(function (x) { return x.color === color; })[0];
+    return ph ? ph.src : cover(p);
+  }
   function imgTag(src, alt, eager) {
     if (!src) return '<div class="noimg">圖片待補</div>';
     return '<img src="' + esc(src) + '" alt="' + esc(alt) + '"' + (eager ? '' : ' loading="lazy"') + ' decoding="async">';
   }
   function normalize(s) { return String(s || '').toUpperCase().replace(/[#＃\s【】]/g, ''); }
+  function toast(msg) {
+    var t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
+    document.body.appendChild(t); setTimeout(function () { t.remove(); }, 1900);
+  }
+  function copyText(text) {
+    function done() { toast('已複製，可以貼到官方 LINE'); }
+    function fallback() {
+      var t = document.createElement('textarea'); t.value = text; t.setAttribute('readonly', '');
+      t.style.position = 'fixed'; t.style.top = '0'; t.style.opacity = '0';
+      document.body.appendChild(t); t.focus(); t.select(); t.setSelectionRange(0, text.length);
+      var ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      document.body.removeChild(t);
+      if (ok) done(); else toast('無法自動複製，請長按訊息選取複製');
+    }
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, fallback);
+    else fallback();
+  }
 
+  // ---------- 庫存 / 販售方式 ----------
+  function vStatus(p, v) {
+    var s = INV[p.sku] && INV[p.sku][v.label];
+    var mode = s ? s.mode : 'preorder';
+    var qty = s ? (s.qty | 0) : 0;
+    if (mode === 'stock' && qty <= 0) return { mode: 'soldout', qty: 0 };
+    if (mode !== 'stock' && mode !== 'off') mode = 'preorder';
+    return { mode: mode, qty: qty };
+  }
+  function pStatus(p) {
+    var st = 0, pre = 0, sold = 0, off = 0;
+    p.variants.forEach(function (v) {
+      var s = vStatus(p, v);
+      if (s.mode === 'stock') st++; else if (s.mode === 'preorder') pre++; else if (s.mode === 'soldout') sold++; else off++;
+    });
+    if (off === p.variants.length) return 'hidden';
+    if (st && pre) return 'mixed';
+    if (st) return 'stock';
+    if (pre) return 'preorder';
+    return 'soldout';
+  }
+  var BADGE = { stock: ['現貨', 'stock'], preorder: ['預購', ''], mixed: ['現貨・預購', 'stock'], soldout: ['售完', 'sold'] };
+  function titleOf(p) {
+    var s = pStatus(p);
+    return (s === 'stock' ? '【現貨】' : s === 'preorder' ? '【預購】' : s === 'mixed' ? '【現貨／預購】' : '') + p.name;
+  }
+  function visible() { return PRODUCTS.filter(function (p) { return pStatus(p) !== 'hidden'; }); }
+
+  // ---------- 購物車（存在這支手機的瀏覽器裡） ----------
+  var CART_KEY = 'tingmi_cart_v1';
+  function cartLoad() {
+    try {
+      var c = JSON.parse(localStorage.getItem(CART_KEY) || '[]');
+      return c.filter(function (it) { var p = bySku(it.sku); return p && p.variants.some(function (v) { return v.label === it.label; }); });
+    } catch (e) { return []; }
+  }
+  function cartSave(c) { try { localStorage.setItem(CART_KEY, JSON.stringify(c)); } catch (e) { } updateCartBadge(); }
+  function cartCount() { return cartLoad().reduce(function (n, it) { return n + it.qty; }, 0); }
+  function maxQty(p, v) { var s = vStatus(p, v); return s.mode === 'stock' ? Math.min(s.qty, 20) : (s.mode === 'preorder' ? 20 : 0); }
+  function cartAdd(sku, label, qty) {
+    var p = bySku(sku), v = p.variants.filter(function (x) { return x.label === label; })[0];
+    var c = cartLoad(), it = c.filter(function (x) { return x.sku === sku && x.label === label; })[0];
+    var max = maxQty(p, v), now = it ? it.qty : 0, want = Math.min(max, now + qty);
+    if (want <= now) return false;
+    if (it) it.qty = want; else c.push({ sku: sku, label: label, qty: want });
+    cartSave(c); return true;
+  }
+  function updateCartBadge() {
+    var n = cartCount();
+    [].forEach.call(document.querySelectorAll('[data-cart-count]'), function (b) { b.textContent = n; b.hidden = n === 0; });
+  }
+
+  // ---------- 共用元件 ----------
+  function badgeHtml(status) {
+    var b = BADGE[status] || BADGE.preorder;
+    return '<span class="badge ' + b[1] + '">' + b[0] + '</span>';
+  }
   function card(p) {
     return '<a class="card" href="#/p/' + encodeURIComponent(p.sku) + '">' +
-      '<div class="card-img">' + imgTag(cover(p), p.title) + '<span class="badge">預購</span></div>' +
+      '<div class="card-img">' + imgTag(cover(p), titleOf(p)) + badgeHtml(pStatus(p)) + '</div>' +
       '<div class="card-body"><div class="card-sku">#' + esc(p.sku) + '</div>' +
-      '<div class="card-name">' + esc(p.title) + '</div>' +
+      '<div class="card-name">' + esc(titleOf(p)) + '</div>' +
       '<div class="price">' + money(p.price) + '</div>' +
       '<div class="dots">' + p.colors.map(function (c) { return '<i>' + esc(c) + '</i>'; }).join('') + '</div>' +
       '</div></a>';
@@ -47,71 +132,84 @@
     return '<div class="grid">' + list.map(card).join('') + '</div>';
   }
   function chips(active) {
-    var all = [['全部', '#/shop']].concat(CATEGORIES.map(function (c) { return [c, '#/shop/' + encodeURIComponent(c)]; }));
+    var all = [['全部', '#/shop'], ['現貨', '#/shop/現貨']].concat(CATEGORIES.map(function (c) { return [c, '#/shop/' + encodeURIComponent(c)]; }));
     return '<div class="chips" role="tablist">' + all.map(function (a) {
       var on = (active || '全部') === a[0];
       return '<a class="chip' + (on ? ' on' : '') + '" href="' + a[1] + '"' + (on ? ' aria-current="true"' : '') + '>' + esc(a[0]) + '</a>';
     }).join('') + '</div>';
   }
+  function stepper(id, val, max) {
+    return '<div class="stepper" data-stepper="' + esc(id) + '">' +
+      '<button type="button" data-step="-1" aria-label="減少"' + (val <= 1 ? ' disabled' : '') + '>−</button>' +
+      '<span aria-live="polite">' + val + '</span>' +
+      '<button type="button" data-step="1" aria-label="增加"' + (val >= max ? ' disabled' : '') + '>＋</button></div>';
+  }
 
-  // ---------- 頁面 ----------
+  // ---------- 首頁 ----------
   function viewHome() {
+    var list = visible();
+    var stockList = list.filter(function (p) { var s = pStatus(p); return s === 'stock' || s === 'mixed'; });
     var tiles = CATEGORIES.map(function (c) {
-      var p = PRODUCTS.filter(function (x) { return x.category === c; })[0];
+      var p = list.filter(function (x) { return x.category === c; })[0];
       return p ? '<a class="cat-tile" href="#/shop/' + encodeURIComponent(c) + '">' + imgTag(modelPhoto(p, 0), c) + '<span>' + esc(c) + '</span></a>' : '';
     }).join('');
     var tryon = ['5923', '6890', '2877', '60091', '3036', '1802', '6607', 'X698']
-      .map(bySku).filter(Boolean).map(function (p) {
-        return '<a class="tryon-card" href="#/p/' + encodeURIComponent(p.sku) + '">' + imgTag(modelPhoto(p, 1), p.title) +
+      .map(bySku).filter(function (p) { return p && pStatus(p) !== 'hidden'; }).map(function (p) {
+        return '<a class="tryon-card" href="#/p/' + encodeURIComponent(p.sku) + '">' + imgTag(modelPhoto(p, 1), titleOf(p)) +
           '<span class="tryon-tag">穿搭示意</span><span class="tryon-cap">#' + esc(p.sku) + ' ' + esc(p.name) + '</span></a>';
       }).join('');
     return '' +
       '<section class="hero-brand" aria-label="TingMi 庭秘">' +
       '<span class="hb-blob a" aria-hidden="true"></span><span class="hb-blob b" aria-hidden="true"></span><span class="hb-rose" aria-hidden="true"></span>' +
       '<div class="hb-arch">' +
-      '<div class="hb-kicker">Winter Pre-order</div>' +
+      '<div class="hb-kicker">Winter Collection</div>' +
       '<h1 class="hb-logo"><img src="images/brand/logo.png" alt="TingMi 庭秘" width="788" height="478"></h1>' +
       '<div class="hb-zh">庭　秘</div>' +
       '<div class="hb-rule" aria-hidden="true"><i></i></div>' +
       '<p class="hb-tag">純慾・都市・質感女裝</p>' +
-      '<p class="hb-sub">台中一中街門市｜直播｜官方 LINE 下單<br>全館預購中・預計 7～30 天出貨</p>' +
+      '<p class="hb-sub">台中一中街門市｜直播｜官網購物車下單<br>現貨約 3 個工作日・預購 7～30 天出貨</p>' +
       '<div class="hb-cta"><a class="btn primary" href="#/shop">逛全部商品</a><a class="btn ghost" href="#/search">輸入貨號找款</a></div>' +
       '</div></section>' +
 
       '<section class="section"><div class="section-head"><h2>分類<span class="en">Category</span></h2></div>' +
       '<div class="cat-tiles">' + tiles + '</div></section>' +
 
+      (stockList.length ? '<section class="section"><div class="section-head"><h2>現貨快速出<span class="en">In Stock</span></h2><a href="#/shop/現貨">看全部 ' + stockList.length + ' 款</a></div></section>' + grid(stockList.slice(0, 4)) : '') +
+
       '<section class="section"><div class="section-head"><h2>試穿看看<span class="en">Try-on</span></h2></div>' +
       '<div class="tryon-rail">' + tryon + '</div>' +
       '<p class="tryon-note">以上為固定模特的穿搭示意，實際顏色以商品為準。</p></section>' +
 
-      '<section class="section"><div class="section-head"><h2>新品預購<span class="en">New In</span></h2><a href="#/shop">看全部 ' + PRODUCTS.length + ' 款</a></div></section>' +
-      grid(PRODUCTS.slice(0, 8)) +
+      '<section class="section"><div class="section-head"><h2>新品<span class="en">New In</span></h2><a href="#/shop">看全部 ' + list.length + ' 款</a></div></section>' +
+      grid(list.slice(0, 8)) +
 
       '<section class="section"><div class="section-head"><h2>門市資訊<span class="en">Store</span></h2></div>' +
       '<div class="store-card"><h3>TingMi 庭秘・台中一中街門市</h3>' +
       '<div class="store-rows">' +
       '<div class="store-row"><b>地址</b><span>台中一中街商圈 <span class="todo">（詳細地址待提供）</span></span></div>' +
       '<div class="store-row"><b>營業時間</b><span><span class="todo">待提供</span></span></div>' +
-      '<div class="store-row"><b>現貨詢問</b><span>官方 LINE @tingmi20</span></div>' +
+      '<div class="store-row"><b>客服</b><span>官方 LINE @tingmi20</span></div>' +
       '</div>' +
-      '<div class="channel-list"><div class="channel"><strong>門市</strong>一中街試穿</div><div class="channel"><strong>直播</strong>新款搶先看</div><div class="channel"><strong>LINE</strong>私訊下單</div></div>' +
-      '<a class="btn primary block" href="' + LINE_URL + '" target="_blank" rel="noopener">加官方 LINE 問現貨</a></div></section>';
+      '<div class="channel-list"><div class="channel"><strong>門市</strong>一中街試穿</div><div class="channel"><strong>直播</strong>新款搶先看</div><div class="channel"><strong>官網</strong>購物車下單</div></div>' +
+      '<a class="btn primary block" href="' + LINE_URL + '" target="_blank" rel="noopener">加官方 LINE 問尺寸、現貨</a></div></section>';
   }
 
   function viewShop(cat) {
-    var list = cat ? PRODUCTS.filter(function (p) { return p.category === cat; }) : PRODUCTS;
+    var list = visible();
+    if (cat === '現貨') list = list.filter(function (p) { var s = pStatus(p); return s === 'stock' || s === 'mixed'; });
+    else if (cat) list = list.filter(function (p) { return p.category === cat; });
     return chips(cat) +
       '<div class="section" style="padding-top:6px"><div class="section-head"><h2>' + esc(cat || '全部商品') +
-      '<span class="en">' + esc(cat ? CAT_EN[cat] : 'All') + '</span></h2><span class="muted" style="font-size:13px">' + list.length + ' 款</span></div></div>' +
+      '<span class="en">' + esc(cat === '現貨' ? 'In Stock' : cat ? CAT_EN[cat] : 'All') + '</span></h2><span class="muted" style="font-size:13px">' + list.length + ' 款</span></div></div>' +
       grid(list);
   }
 
   function search(q) {
     var n = normalize(q);
     if (!n) return [];
-    var exact = PRODUCTS.filter(function (p) { return normalize(p.sku) === n; });
-    var rest = PRODUCTS.filter(function (p) {
+    var list = visible();
+    var exact = list.filter(function (p) { return normalize(p.sku) === n; });
+    var rest = list.filter(function (p) {
       return exact.indexOf(p) < 0 && (normalize(p.sku).indexOf(n) >= 0 || normalize(p.name).indexOf(n) >= 0);
     });
     return exact.concat(rest);
@@ -125,26 +223,28 @@
          : '<p class="search-hint">貨號可以在直播或商品名稱後面的 # 看到。</p>');
   }
 
+  // ---------- 商品頁 ----------
   function viewProduct(sku) {
     var p = bySku(sku);
-    if (!p) return '<p class="empty">找不到這個商品。<br><a class="btn ghost" href="#/shop" style="margin-top:12px">回到全部商品</a></p>';
+    if (!p || pStatus(p) === 'hidden') return '<p class="empty">找不到這個商品。<br><a class="btn ghost" href="#/shop" style="margin-top:12px">回到全部商品</a></p>';
     var photos = p.photos || [];
     var hasSize = p.sizes.length > 0;
     var notes = p.variants.filter(function (v) { return v.note; }).map(function (v) { return v.note; });
     notes = notes.filter(function (n, i) { return notes.indexOf(n) === i; });
+    var ps = pStatus(p);
     return '<a class="back-link" href="javascript:history.back()">← 返回</a>' +
       '<div class="pdp"><div>' +
       '<div class="pdp-gallery"><div class="pdp-track" id="track">' +
-      (photos.length ? photos.map(function (x, i) { return imgTag(x.src, p.title + (x.color ? ' ' + x.color : ''), i === 0); }).join('') : '<div class="noimg">圖片待補</div>') +
-      '</div><span class="badge">預購</span><span class="pdp-counter" id="counter">1 / ' + Math.max(photos.length, 1) + '</span></div>' +
+      (photos.length ? photos.map(function (x, i) { return imgTag(x.src, p.name + (x.color ? ' ' + x.color : ''), i === 0); }).join('') : '<div class="noimg">圖片待補</div>') +
+      '</div>' + badgeHtml(ps) + '<span class="pdp-counter" id="counter">1 / ' + Math.max(photos.length, 1) + '</span></div>' +
       '<div class="thumbs" id="thumbs">' + photos.map(function (x, i) {
         return '<button type="button" data-i="' + i + '" class="' + (i === 0 ? 'on' : '') + '" aria-label="第 ' + (i + 1) + ' 張' + (x.color ? '，' + esc(x.color) : '') + '">' + imgTag(x.src, '') + '</button>';
       }).join('') + '</div></div>' +
 
       '<div class="pdp-info"><div class="pdp-sku">貨號 #' + esc(p.sku) + '・' + esc(p.category) + '</div>' +
-      '<h1 class="pdp-title">' + esc(p.title) + '</h1>' +
+      '<h1 class="pdp-title">' + esc(titleOf(p)) + '</h1>' +
       '<div class="pdp-price">' + money(p.price) + '</div>' +
-      '<div class="preorder-box"><b>預購</b>全館預購，下單後預計 7～30 天出貨。想問現貨請私訊官方 LINE <a href="' + LINE_URL + '" target="_blank" rel="noopener"><u>@tingmi20</u></a>。</div>' +
+      '<div class="preorder-box" id="stockBox"></div>' +
 
       '<div class="opt-group"><div class="opt-label">顏色 <span id="colorPicked">請選擇</span></div><div class="opt-list" id="colors">' +
       p.colors.map(function (c) { return '<button type="button" class="opt" data-color="' + esc(c) + '">' + esc(c) + '</button>'; }).join('') + '</div></div>' +
@@ -153,27 +253,38 @@
         p.sizes.map(function (s) { return '<button type="button" class="opt" data-size="' + esc(s) + '">' + esc(s) + '</button>'; }).join('') + '</div></div>'
         : '<div class="opt-group"><div class="opt-label">尺寸</div><div class="opt-note">目前未分尺寸，尺寸細節請私訊官方 LINE 確認。</div></div>') +
       (notes.length ? '<div class="opt-note">規格備註：' + esc(notes.join('、')) + '</div>' : '') +
+      '<div class="opt-group"><div class="opt-label">數量 <span id="qtyHint"></span></div><div id="qtyBox">' + stepper('pdp', 1, 20) + '</div></div>' +
 
       '<dl class="spec-table">' +
-      '<div><dt>販售狀態</dt><dd>預購中（預計 7～30 天出貨）</dd></div>' +
+      '<div><dt>販售狀態</dt><dd id="specStatus"></dd></div>' +
       '<div><dt>可選規格</dt><dd>' + esc(p.variants.map(function (v) { return v.label; }).join('、')) + '</dd></div>' +
       '<div><dt>材質／彈性</dt><dd class="muted">待核對，請私訊官方 LINE</dd></div>' +
-      '<div><dt>下單方式</dt><dd>官方 LINE @tingmi20 私訊下單</dd></div>' +
+      '<div><dt>下單方式</dt><dd>加入購物車後在官網結帳，或私訊官方 LINE @tingmi20</dd></div>' +
       '<div><dt>付款方式</dt><dd>訂單確認後以轉帳付款</dd></div>' +
+      '<div><dt>出貨</dt><dd>7-11 門市取貨；現貨約 3 個工作日，預購 7～30 天</dd></div>' +
       '</dl></div></div>' +
 
       '<div class="pdp-cta"><div class="picked" id="pickedLine">請先選擇' + (hasSize ? '顏色和尺寸' : '顏色') + '</div>' +
-      '<button type="button" class="btn primary block" id="goBtn">LINE 私訊下單</button></div>';
+      '<div class="cta-row"><button type="button" class="btn ghost" id="lineBtn">LINE 詢問／下單</button>' +
+      '<button type="button" class="btn primary" id="addBtn">加入購物車</button></div></div>';
   }
 
-  // ---------- 商品頁互動 ----------
+  function bindStepper(scope, get, set) {
+    scope.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-step]'); if (!b || b.disabled) return;
+      set(get() + (+b.dataset.step));
+    });
+  }
+
   function bindProduct(p) {
-    var state = { color: null, size: null };
+    var state = { color: null, size: null, qty: 1 };
     var track = document.getElementById('track');
     var counter = document.getElementById('counter');
     var thumbs = document.getElementById('thumbs');
     var hasSize = p.sizes.length > 0;
-    if (p.colors.length === 1) state.color = p.colors[0];
+    function avail(v) { var m = vStatus(p, v).mode; return m === 'stock' || m === 'preorder'; }
+    var colorsAvail = p.colors.filter(function (c) { return p.variants.some(function (v) { return v.color === c && avail(v); }); });
+    if (colorsAvail.length === 1) state.color = colorsAvail[0];
     if (hasSize && p.sizes.length === 1) state.size = p.sizes[0];
 
     function goTo(i) { if (track) track.scrollTo({ left: track.clientWidth * i, behavior: 'smooth' }); }
@@ -191,25 +302,54 @@
       }
       return null;
     }
+    function statusText(s) {
+      if (s.mode === 'stock') return '<b class="st">現貨</b>剩 ' + s.qty + ' 件，' + SHIP_TEXT.stock + '。';
+      if (s.mode === 'soldout') return '<b class="sold">售完</b>這個規格現貨已售完，可以私訊官方 LINE 詢問補貨。';
+      if (s.mode === 'off') return '<b class="sold">未販售</b>這個規格目前沒有販售。';
+      return '<b>預購</b>' + SHIP_TEXT.preorder + '。想問現貨請私訊官方 LINE <a href="' + LINE_URL + '" target="_blank" rel="noopener"><u>@tingmi20</u></a>。';
+    }
     function render() {
-      [].forEach.call(document.querySelectorAll('#colors .opt'), function (b) { b.classList.toggle('on', b.dataset.color === state.color); });
+      [].forEach.call(document.querySelectorAll('#colors .opt'), function (b) {
+        b.classList.toggle('on', b.dataset.color === state.color);
+        b.disabled = colorsAvail.indexOf(b.dataset.color) < 0;
+      });
       [].forEach.call(document.querySelectorAll('#sizes .opt'), function (b) {
         b.classList.toggle('on', b.dataset.size === state.size);
-        b.disabled = !!state.color && !p.variants.some(function (v) { return v.color === state.color && v.size === b.dataset.size; });
+        b.disabled = !!state.color && !p.variants.some(function (v) { return v.color === state.color && v.size === b.dataset.size && avail(v); });
       });
       document.getElementById('colorPicked').textContent = state.color || '請選擇';
       var sp = document.getElementById('sizePicked'); if (sp) sp.textContent = state.size || '請選擇';
+      var v = variant(), box = document.getElementById('stockBox'), spec = document.getElementById('specStatus');
+      var ps = pStatus(p);
+      if (v) { var s = vStatus(p, v); box.innerHTML = statusText(s); box.className = 'preorder-box ' + s.mode; spec.textContent = s.mode === 'stock' ? '現貨（剩 ' + s.qty + ' 件）' : s.mode === 'preorder' ? '預購中' : '售完'; }
+      else {
+        box.className = 'preorder-box ' + (ps === 'stock' ? 'stock' : '');
+        box.innerHTML = ps === 'stock' ? '<b class="st">現貨</b>' + SHIP_TEXT.stock + '，選好規格會顯示剩餘件數。'
+          : ps === 'mixed' ? '<b class="st">現貨</b><b>預購</b>部分規格有現貨（約 3 個工作日出貨），其他為預購（7～30 天）。'
+          : statusText({ mode: 'preorder' });
+        spec.textContent = ps === 'stock' ? '現貨' : ps === 'mixed' ? '部分現貨、部分預購' : '預購中（預計 7～30 天出貨）';
+      }
+      var max = v ? maxQty(p, v) : 20;
+      if (state.qty > max) state.qty = Math.max(1, max);
+      document.getElementById('qtyBox').innerHTML = stepper('pdp', state.qty, Math.max(1, max));
+      document.getElementById('qtyHint').textContent = v && vStatus(p, v).mode === 'stock' ? '最多 ' + max + ' 件' : '';
       var line = document.getElementById('pickedLine');
       line.classList.remove('warn');
-      var v = variant();
-      line.textContent = v ? '已選：' + state.color + (hasSize ? ' / ' + state.size : '') + ''
-                           : !state.color ? '請先選擇' + (hasSize && !state.size ? '顏色和尺寸' : '顏色')
-                           : '已選 ' + state.color + '，請再選擇尺寸';
+      line.textContent = v ? '已選：' + state.color + (hasSize ? ' / ' + state.size : '') + ' × ' + state.qty
+        : !state.color ? '請先選擇' + (hasSize ? '顏色和尺寸' : '顏色') : '已選 ' + state.color + '，請再選擇尺寸';
+      var addBtn = document.getElementById('addBtn');
+      addBtn.disabled = !!v && maxQty(p, v) === 0;
+    }
+    function needPick() {
+      var line = document.getElementById('pickedLine');
+      line.textContent = '請先選擇' + (!state.color ? '顏色' : '尺寸');
+      line.classList.add('warn');
+      (document.getElementById(!state.color ? 'colors' : 'sizes') || document.body).scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
     document.getElementById('colors').addEventListener('click', function (e) {
-      var b = e.target.closest('button'); if (!b) return;
+      var b = e.target.closest('button'); if (!b || b.disabled) return;
       state.color = b.dataset.color;
-      if (state.size && !p.variants.some(function (v) { return v.color === state.color && v.size === state.size; })) state.size = null;
+      if (state.size && !p.variants.some(function (v) { return v.color === state.color && v.size === state.size && avail(v); })) state.size = null;
       var idx = (p.photos || []).findIndex(function (x) { return x.color === state.color; });
       if (idx >= 0) goTo(idx);
       render();
@@ -219,34 +359,156 @@
       var b = e.target.closest('button'); if (!b || b.disabled) return;
       state.size = b.dataset.size; render();
     });
-    document.getElementById('goBtn').addEventListener('click', function () {
-      var v = variant();
-      if (!v) {
-        var line = document.getElementById('pickedLine');
-        line.textContent = '請先選擇' + (!state.color ? '顏色' : '尺寸') + '，再用 LINE 下單';
-        line.classList.add('warn');
-        (document.getElementById(!state.color ? 'colors' : 'sizes') || document.body).scrollIntoView({ behavior: 'smooth', block: 'center' });
-        return;
-      }
-      openGo(p, v);
+    bindStepper(document.getElementById('qtyBox'), function () { return state.qty; }, function (n) {
+      var v = variant(), max = v ? maxQty(p, v) : 20; state.qty = Math.min(Math.max(1, n), Math.max(1, max)); render();
+    });
+    document.getElementById('addBtn').addEventListener('click', function () {
+      var v = variant(); if (!v) return needPick();
+      if (cartAdd(p.sku, v.label, state.qty)) toast('已加入購物車：' + v.label + ' × ' + state.qty);
+      else toast('這個規格的現貨數量已經全部在購物車裡了');
+    });
+    document.getElementById('lineBtn').addEventListener('click', function () {
+      var v = variant(); if (!v) return needPick();
+      var s = vStatus(p, v);
+      openLine('您好，我想' + (s.mode === 'stock' ? '購買' : '預購') + '：\n' + titleOf(p) + ' #' + p.sku + '\n' +
+        '顏色：' + v.color + '\n' + (v.size ? '尺寸：' + v.size + '\n' : '') + (v.note ? '備註：' + v.note + '\n' : '') +
+        '數量：' + state.qty + '\n售價：' + money(p.price) + '\n麻煩幫我確認，謝謝！');
     });
     render();
   }
 
-  // ---------- 跳轉提醒 ----------
+  // ---------- 購物車與結帳 ----------
+  function cartLines() {
+    return cartLoad().map(function (it) {
+      var p = bySku(it.sku), v = p.variants.filter(function (x) { return x.label === it.label; })[0];
+      var s = vStatus(p, v), max = maxQty(p, v);
+      return { it: it, p: p, v: v, s: s, max: max, ok: max > 0 && it.qty <= max, subtotal: p.price * it.qty };
+    });
+  }
+  function cartText(lines, header) {
+    return (header || '您好，我想下單：') + '\n' + lines.map(function (l, i) {
+      return (i + 1) + '. ' + l.p.name + ' #' + l.p.sku + '｜' + l.v.label + '｜' + (l.s.mode === 'stock' ? '現貨' : '預購') + '｜× ' + l.it.qty + '｜' + money(l.subtotal);
+    }).join('\n') + '\n合計：' + money(lines.reduce(function (n, l) { return n + l.subtotal; }, 0));
+  }
+  function viewCart() {
+    var lines = cartLines();
+    if (!lines.length) return '<div class="section"><div class="section-head"><h2>購物車<span class="en">Cart</span></h2></div></div>' +
+      '<p class="empty">購物車是空的。<br><a class="btn primary" href="#/shop" style="margin-top:14px">去逛逛</a></p>';
+    var total = lines.reduce(function (n, l) { return n + (l.ok ? l.subtotal : 0); }, 0);
+    var hasStock = lines.some(function (l) { return l.s.mode === 'stock'; });
+    var hasPre = lines.some(function (l) { return l.s.mode === 'preorder'; });
+    var bad = lines.filter(function (l) { return !l.ok; });
+    return '<div class="section"><div class="section-head"><h2>購物車<span class="en">Cart</span></h2><span class="muted" style="font-size:13px">' + lines.length + ' 項</span></div></div>' +
+      '<ul class="cart-list">' + lines.map(function (l, i) {
+        var st = l.s.mode === 'stock' ? '<span class="tag st">現貨・約 3 個工作日</span>' : l.s.mode === 'preorder' ? '<span class="tag">預購・7～30 天</span>' : '<span class="tag sold">已售完</span>';
+        return '<li class="cart-item" data-i="' + i + '">' +
+          '<a href="#/p/' + encodeURIComponent(l.p.sku) + '" class="ci-img">' + imgTag(photoFor(l.p, l.v.color), l.p.name) + '</a>' +
+          '<div class="ci-body"><div class="ci-name">' + esc(l.p.name) + '</div>' +
+          '<div class="ci-meta">#' + esc(l.p.sku) + '｜' + esc(l.v.label) + '</div>' + st +
+          (l.ok ? '' : '<div class="ci-warn">' + (l.max ? '現貨只剩 ' + l.max + ' 件，請調整數量' : '這個規格已無法購買，請移除') + '</div>') +
+          '<div class="ci-row">' + stepper('c' + i, l.it.qty, Math.max(1, l.max)) + '<b>' + money(l.subtotal) + '</b></div>' +
+          '<button type="button" class="ci-del" data-del="' + i + '">移除</button></div></li>';
+      }).join('') + '</ul>' +
+      '<div class="cart-sum"><span>商品合計</span><b>' + money(total) + '</b></div>' +
+      '<p class="cart-note">運費、轉帳帳號會在確認訂單後通知您。</p>' +
+
+      '<form class="checkout" id="checkout" novalidate>' +
+      '<h3>收件資料（7-11 門市取貨）</h3>' +
+      '<label>收件人姓名<input name="name" autocomplete="name" maxlength="30" required placeholder="請填真實姓名，取貨要核對"></label>' +
+      '<label>手機<input name="phone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="12" required placeholder="09xxxxxxxx"></label>' +
+      '<div class="two"><label>7-11 門市名稱<input name="storeName" maxlength="40" required placeholder="例如：一中門市"></label>' +
+      '<label>門市店號<input name="storeId" inputmode="numeric" maxlength="6" required placeholder="6 位數字"></label></div>' +
+      '<p class="hint">門市店號可以在 <a href="https://emap.pcsc.com.tw/" target="_blank" rel="noopener">7-11 門市查詢</a> 找到。</p>' +
+      '<label>IG / TikTok 名稱（選填）<input name="social" maxlength="60" placeholder="方便我們核對直播訂單"></label>' +
+      '<label>備註（選填）<textarea name="note" maxlength="300" rows="2"></textarea></label>' +
+      (hasStock && hasPre ? '<fieldset class="ship"><legend>現貨和預購一起買，要怎麼寄？</legend>' +
+        '<label><input type="radio" name="ship" value="together" checked> 等預購到齊一起寄</label>' +
+        '<label><input type="radio" name="ship" value="separate"> 現貨先寄，預購到了再寄（運費客服確認）</label></fieldset>' : '') +
+      '<fieldset class="ship"><legend>付款方式</legend><label><input type="radio" name="payment" value="transfer" checked> 銀行轉帳（訂單確認後通知帳號）</label></fieldset>' +
+      '<label class="agree"><input type="checkbox" name="agree"> 我同意 TingMi 庭秘使用以上姓名、手機與門市資料處理這筆訂單和出貨，不會提供給無關的第三方。</label>' +
+      '<div class="form-err" id="formErr" role="alert"></div>' +
+      '<button class="btn primary block" type="submit" id="submitBtn"' + (bad.length ? ' disabled' : '') + '>送出訂單</button>' +
+      (ONLINE ? '' : '<p class="hint warn">現在是直接打開檔案的預覽，沒有連到網站後台，送不出訂單。請用「開啟官網預覽.bat」開啟，或改用下面的 LINE 下單。</p>') +
+      '</form>' +
+      '<div class="alt-line"><p>想直接跟客服說？</p><button type="button" class="btn ghost block" id="cartLine">用 LINE 傳整張購物車</button></div>';
+  }
+  function bindCart() {
+    var lines = cartLines();
+    if (!lines.length) return;
+    [].forEach.call(document.querySelectorAll('.cart-item'), function (li) {
+      var i = +li.dataset.i;
+      bindStepper(li.querySelector('[data-stepper]'), function () { return lines[i].it.qty; }, function (n) {
+        var c = cartLoad(); var it = c.filter(function (x) { return x.sku === lines[i].it.sku && x.label === lines[i].it.label; })[0];
+        if (!it) return; it.qty = Math.min(Math.max(1, n), Math.max(1, lines[i].max)); cartSave(c); route();
+      });
+    });
+    app.addEventListener('click', function onDel(e) {
+      var b = e.target.closest('[data-del]'); if (!b) return;
+      var l = lines[+b.dataset.del];
+      cartSave(cartLoad().filter(function (x) { return !(x.sku === l.it.sku && x.label === l.it.label); }));
+      app.removeEventListener('click', onDel); route();
+    });
+    document.getElementById('cartLine').addEventListener('click', function () {
+      openLine(cartText(cartLines().filter(function (l) { return l.ok; })) + '\n麻煩幫我確認，謝謝！');
+    });
+    var form = document.getElementById('checkout');
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var f = form.elements, err = document.getElementById('formErr');
+      function show(m, el) { err.textContent = m; if (el) el.focus(); }
+      var phone = f.phone.value.replace(/[\s-]/g, '');
+      if (!f.name.value.trim()) return show('請填寫收件人姓名', f.name);
+      if (!/^09\d{8}$/.test(phone)) return show('手機號碼請填 09 開頭共 10 碼', f.phone);
+      if (!f.storeName.value.trim()) return show('請填寫 7-11 門市名稱', f.storeName);
+      if (!/^\d{6}$/.test(f.storeId.value.trim())) return show('7-11 門市店號是 6 位數字', f.storeId);
+      if (!f.agree.checked) return show('請先勾選同意個資使用說明', f.agree);
+      if (!ONLINE) return show('沒有連到網站後台，送不出訂單。請用「開啟官網預覽.bat」開啟網站，或改用 LINE 下單。');
+      var ok = cartLines().filter(function (l) { return l.ok; });
+      var btn = document.getElementById('submitBtn'); btn.disabled = true; btn.textContent = '送出中…'; show('');
+      fetch(API + '/orders', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          items: ok.map(function (l) { return { sku: l.p.sku, label: l.v.label, qty: l.it.qty }; }),
+          customer: { name: f.name.value.trim(), phone: phone, storeName: f.storeName.value.trim(), storeId: f.storeId.value.trim(), social: f.social.value.trim(), note: f.note.value.trim() },
+          shipTogether: f.ship ? f.ship.value : 'together', payment: 'transfer', agree: true
+        })
+      }).then(function (r) { return r.json(); }).then(function (res) {
+        if (!res.ok) { btn.disabled = false; btn.textContent = '送出訂單'; show(res.error || '送出失敗，請再試一次'); return loadInventory().then(function () { }); }
+        sessionStorage.setItem('tingmi_last_order', JSON.stringify(res.order));
+        cartSave([]);
+        loadInventory().then(function () { location.hash = '#/done/' + res.order.id; });
+      }).catch(function () {
+        btn.disabled = false; btn.textContent = '送出訂單';
+        show('網路不穩，訂單沒有送出。請再按一次，或改用 LINE 下單。');
+      });
+    });
+  }
+  function viewDone(id) {
+    var o = null; try { o = JSON.parse(sessionStorage.getItem('tingmi_last_order') || 'null'); } catch (e) { }
+    if (!o || o.id !== id) return '<p class="empty">找不到這筆訂單資訊。<br>有問題請私訊官方 LINE @tingmi20。</p>';
+    var text = '您好，我在官網下單了，訂單編號：' + o.id + '\n' + o.items.map(function (it, i) {
+      return (i + 1) + '. ' + it.name + ' #' + it.sku + '｜' + it.label + '｜× ' + it.qty;
+    }).join('\n') + '\n合計：' + money(o.total);
+    return '<div class="done"><div class="done-mark" aria-hidden="true">✓</div><h1>訂單已送出</h1>' +
+      '<p>訂單編號 <b class="oid">' + esc(o.id) + '</b></p>' +
+      '<ul class="done-list">' + o.items.map(function (it) {
+        return '<li><span>' + esc(it.name) + ' #' + esc(it.sku) + '<br><small>' + esc(it.label) + '｜' + (it.type === 'stock' ? '現貨' : '預購') + '｜× ' + it.qty + '</small></span><b>' + money(it.subtotal) + '</b></li>';
+      }).join('') + '</ul>' +
+      '<div class="cart-sum"><span>商品合計</span><b>' + money(o.total) + '</b></div>' +
+      (o.mixed ? '<p class="cart-note">寄送方式：' + (o.shipTogether ? '等預購到齊一起寄' : '現貨先寄，預購到了再寄') + '</p>' : '') +
+      '<p class="cart-note">我們確認訂單後，會通知運費與轉帳帳號。現貨約 3 個工作日出貨，預購 7～30 天。</p>' +
+      '<button type="button" class="btn primary block" id="doneLine">傳訂單編號給官方 LINE（加快確認）</button>' +
+      '<a class="btn ghost block" href="#/shop" style="margin-top:8px">繼續逛逛</a></div>' +
+      '<script type="text/plain" id="doneText">' + esc(text) + '</script>';
+  }
+
+  // ---------- LINE 視窗 ----------
   var modal = document.getElementById('goModal');
-  var copyText = '';
-  function openGo(p, v) {
-    copyText = '您好，我想預購：\n' +
-      p.title + ' #' + p.sku + '\n' +
-      '顏色：' + v.color + '\n' +
-      (v.size ? '尺寸：' + v.size + '\n' : '') +
-      (v.note ? '備註：' + v.note + '\n' : '') +
-      '數量：1\n' +
-      '售價：' + money(p.price) + '\n' +
-      '麻煩幫我確認訂單和轉帳資訊，謝謝！';
-    document.getElementById('goMsg').textContent = copyText;
-    document.getElementById('goLink').href = lineMessageUrl(copyText);
+  var lineText = '';
+  function openLine(text) {
+    lineText = text;
+    document.getElementById('goMsg').textContent = text;
+    document.getElementById('goLink').href = lineMessageUrl(text);
     modal.hidden = false;
     document.getElementById('goLink').focus();
   }
@@ -255,39 +517,23 @@
   modal.addEventListener('click', function (e) { if (e.target === modal) closeGo(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !modal.hidden) closeGo(); });
   document.getElementById('goLink').addEventListener('click', function () { setTimeout(closeGo, 300); });
-  document.getElementById('goCopy').addEventListener('click', function () {
-    function done() { toast('已複製，貼到官方 LINE 就能下單'); }
-    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(copyText).then(done, fallback);
-    else fallback();
-    function fallback() {
-      var t = document.createElement('textarea'); t.value = copyText; t.setAttribute('readonly', '');
-      t.style.position = 'fixed'; t.style.top = '0'; t.style.opacity = '0';
-      document.body.appendChild(t); t.focus(); t.select(); t.setSelectionRange(0, copyText.length);
-      var ok = false; try { ok = document.execCommand('copy'); } catch (err) { ok = false; }
-      if (ok) done(); else toast('無法自動複製，請長按上方訊息選取複製');
-      document.body.removeChild(t);
-    }
-  });
-  function toast(msg) {
-    var t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
-    document.body.appendChild(t); setTimeout(function () { t.remove(); }, 1800);
-  }
+  document.getElementById('goCopy').addEventListener('click', function () { copyText(lineText); });
 
   // ---------- 路由 ----------
   function route() {
     var h = location.hash.replace(/^#\/?/, '');
     var qi = h.indexOf('?'); var path = qi >= 0 ? h.slice(0, qi) : h; var query = qi >= 0 ? h.slice(qi + 1) : '';
-    var parts = path.split('/').map(decodeURIComponent);
+    var parts = path.split('/').map(function (s) { try { return decodeURIComponent(s); } catch (e) { return s; } });
     var params = {}; query.split('&').forEach(function (kv) { if (!kv) return; var a = kv.split('='); params[decodeURIComponent(a[0])] = decodeURIComponent((a[1] || '').replace(/\+/g, ' ')); });
-    var tab = 'home', title = 'TingMi 庭秘｜質感女裝・全館預購';
+    var tab = 'home', title = 'TingMi 庭秘｜質感女裝';
     closeGo();
 
     if (parts[0] === 'p' && parts[1]) {
       var p = bySku(parts[1]); tab = '';
       app.innerHTML = viewProduct(parts[1]);
-      if (p) { bindProduct(p); title = p.title + ' #' + p.sku + '｜TingMi 庭秘'; }
+      if (p && pStatus(p) !== 'hidden') { bindProduct(p); title = titleOf(p) + ' #' + p.sku + '｜TingMi 庭秘'; }
     } else if (parts[0] === 'shop') {
-      var cat = CATEGORIES.indexOf(parts[1]) >= 0 ? parts[1] : '';
+      var cat = (CATEGORIES.indexOf(parts[1]) >= 0 || parts[1] === '現貨') ? parts[1] : '';
       tab = 'shop'; app.innerHTML = viewShop(cat); title = (cat || '全部商品') + '｜TingMi 庭秘';
     } else if (parts[0] === 'search') {
       tab = 'search'; app.innerHTML = viewSearch(params.q || ''); title = '搜尋｜TingMi 庭秘';
@@ -297,13 +543,26 @@
         location.hash = '#/search' + (v ? '?q=' + encodeURIComponent(v) : ''); input.blur();
       });
       if (!params.q) input.focus();
+    } else if (parts[0] === 'cart') {
+      tab = 'cart'; app.innerHTML = viewCart(); bindCart(); title = '購物車｜TingMi 庭秘';
+    } else if (parts[0] === 'done' && parts[1]) {
+      tab = 'cart'; app.innerHTML = viewDone(parts[1]); title = '訂單已送出｜TingMi 庭秘';
+      var dl = document.getElementById('doneLine');
+      if (dl) dl.addEventListener('click', function () { openLine(document.getElementById('doneText').textContent); });
     } else {
       app.innerHTML = viewHome();
     }
     document.title = title;
     [].forEach.call(document.querySelectorAll('.tabbar a[data-tab]'), function (a) { a.classList.toggle('on', a.dataset.tab === tab); });
-    window.scrollTo(0, 0);
+    updateCartBadge();
   }
-  window.addEventListener('hashchange', route);
+  function loadInventory() {
+    if (location.protocol === 'file:') return Promise.resolve();
+    return fetch(API + '/inventory', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (res) {
+      if (res && res.ok) { INV = res.inventory || {}; ONLINE = true; }
+    }).catch(function () { ONLINE = false; });
+  }
+  window.addEventListener('hashchange', function () { route(); window.scrollTo(0, 0); });
+  loadInventory().then(route);
   route();
 })();
