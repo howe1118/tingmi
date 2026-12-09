@@ -537,7 +537,7 @@
     ],
     // link：店家提供的付款連結（手機點了會直接開 App）；沒有就只顯示 QR Code
     wallets: [
-      { name: 'LINE Pay', img: 'images/pay/line-pay.jpeg', app: 'LINE Pay', link: '' }
+      { name: 'LINE Pay', img: 'images/pay/line-pay.jpeg', app: 'LINE Pay', link: 'https://line.me/R/pay/payment?action=reserve&encPath=xcSovENKF7AfP4fFfH9MF1Z0qn4CzDdrHgvLkynC4tZXZ2qlcDZymzdaiIiKMh1s&merchantProvider=LINEPAY' }
     ]
   };
   var PAY_METHODS = ['網銀／ATM 轉帳', '無卡匯款', 'LINE Pay'];
@@ -554,8 +554,9 @@
       '<div class="pay-card"><h3>LINE Pay</h3>' +
       '<p class="hint">用手機付款：先按「儲存 QR Code」把圖存到相簿，打開付款 App 的「掃描」，再從相簿選這張圖。用電腦看的話，直接拿手機掃畫面就好。</p>' +
       PAY.wallets.map(function (w) {
-        return '<details class="pay-qr"><summary>' + w.name + '</summary>' +
-          (w.link ? '<a class="btn primary block" href="' + esc(w.link) + '">開啟 ' + w.name + ' 付款</a>' : '') +
+        return '<details class="pay-qr"' + (PAY.wallets.length === 1 ? ' open' : '') + '><summary>' + w.name + '</summary>' +
+          (w.link ? '<a class="btn primary block" href="' + esc(w.link) + '">用手機開啟 ' + w.name + ' 付款</a>' +
+            '<p class="hint">會打開 ' + w.name + ' 的「TingMi」付款畫面，請輸入應付金額' + (amount ? ' <b>' + money(amount) + '</b>' : '') + '，付款後回來按「我已付款」。</p>' : '') +
           '<img src="' + w.img + '" alt="TingMi ' + w.name + ' 付款 QR Code" loading="lazy">' +
           '<a class="btn ghost block" href="' + w.img + '" download="TingMi-' + w.name.replace(/\s/g, '') + '.jpeg">儲存 QR Code</a>' +
           '<p class="hint">打開 ' + w.app + ' →「掃描」→ 點掃描畫面上的「相簿／圖片」選剛存的圖 → 輸入應付金額。</p></details>';
