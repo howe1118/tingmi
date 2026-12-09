@@ -535,8 +535,13 @@
       { title: '網銀／ATM 轉帳', bank: '台灣銀行', code: '004', acct: '249001015965' },
       { title: '無卡匯款', bank: '中國信託', code: '822', acct: '026540253456', note: '無卡匯款請拍下明細，回報時在備註寫上存款時間。' }
     ],
-    wallets: ['LINE Pay', '街口支付', '台灣 Pay', '全支付'],
-    qrPage: 'https://tingmi-payment-guide.ben08040909.chatgpt.site/#digital'
+    // link：店家提供的付款連結（手機點了會直接開 App）；沒有就只顯示 QR Code
+    wallets: [
+      { name: 'LINE Pay', img: 'images/pay/line-pay.jpeg', app: 'LINE Pay', link: '' },
+      { name: '街口支付', img: 'images/pay/jkopay.jpeg', app: '街口', link: '' },
+      { name: '台灣 Pay', img: 'images/pay/taiwan-pay.jpeg', app: '台灣 Pay 或銀行 App', link: '' },
+      { name: '全支付', img: 'images/pay/pxpay.jpeg', app: '全支付', link: '' }
+    ]
   };
   var PAY_METHODS = ['網銀／ATM 轉帳', '無卡匯款', 'LINE Pay', '街口支付', '台灣 Pay', '全支付'];
   function payInfo(amount) {
@@ -549,8 +554,15 @@
           '<div class="pay-row"><span>帳號</span><b>' + b.acct + '</b><button type="button" class="pay-copy" data-copy="' + b.acct + '">複製</button></div>' +
           (b.note ? '<p class="hint">' + b.note + '</p>' : '') + '</div>';
       }).join('') +
-      '<div class="pay-card"><h3>電子支付</h3><p>' + PAY.wallets.join('、') + '</p>' +
-      '<a class="btn ghost block" href="' + PAY.qrPage + '" target="_blank" rel="noopener">開啟付款 QR Code</a></div></section>';
+      '<div class="pay-card"><h3>電子支付</h3>' +
+      '<p class="hint">用手機付款：先按「儲存 QR Code」把圖存到相簿，打開付款 App 的「掃描」，再從相簿選這張圖。用電腦看的話，直接拿手機掃畫面就好。</p>' +
+      PAY.wallets.map(function (w) {
+        return '<details class="pay-qr"><summary>' + w.name + '</summary>' +
+          (w.link ? '<a class="btn primary block" href="' + esc(w.link) + '">開啟 ' + w.name + ' 付款</a>' : '') +
+          '<img src="' + w.img + '" alt="TingMi ' + w.name + ' 付款 QR Code" loading="lazy">' +
+          '<a class="btn ghost block" href="' + w.img + '" download="TingMi-' + w.name.replace(/\s/g, '') + '.jpeg">儲存 QR Code</a>' +
+          '<p class="hint">打開 ' + w.app + ' →「掃描」→ 點掃描畫面上的「相簿／圖片」選剛存的圖 → 輸入應付金額。</p></details>';
+      }).join('') + '</div></section>';
   }
   function payForm(id, phone, amount) {
     return '<form class="checkout payform" id="payForm" novalidate><h3>付款完成後，請按這裡回報</h3>' +

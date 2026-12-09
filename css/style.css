@@ -372,3 +372,10 @@ main { max-width: 1080px; margin: 0 auto; outline: none; min-height: 60vh; }
 .checkout select { width: 100%; min-height: 46px; border-radius: 10px; border: 1px solid var(--line); background: #fff; padding: 10px 12px; font: inherit; font-size: 16px; font-weight: 400; color: var(--ink); }
 .pay-ok { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 18px 14px; margin-top: 16px; }
 .pay-ok h3 { margin: 6px 0; }
+.pay-qr { border-top: 1px solid var(--line); }
+.pay-qr summary { cursor: pointer; padding: 12px 2px; font-weight: 600; font-size: 15px; list-style: none; display: flex; justify-content: space-between; }
+.pay-qr summary::-webkit-details-marker { display: none; }
+.pay-qr summary::after { content: '看付款碼 ›'; font-weight: 400; font-size: 13px; color: var(--rose); }
+.pay-qr[open] summary::after { content: '收起'; }
+.pay-qr img { display: block; width: 100%; max-width: 280px; height: auto; margin: 4px auto 10px; border-radius: 12px; }
+.pay-qr .btn { margin-bottom: 8px; }
