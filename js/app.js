@@ -606,9 +606,9 @@
   }
   window.addEventListener('hashchange', function () { route(); window.scrollTo(0, 0); });
   if (SHEET_API) {
-    // 等試算表的商品載入，避免先顯示已下架的商品；4 秒內沒回應就先用內建資料顯示
+    // 等試算表的商品載入，避免先顯示已下架的商品；8 秒內沒回應就先用內建資料顯示
     app.innerHTML = '<p class="empty">商品載入中…</p>';
-    var fallback = setTimeout(route, 4000);
+    var fallback = setTimeout(route, 8000);
     loadInventory().then(function () { clearTimeout(fallback); route(); });
   } else {
     loadInventory().then(route);
