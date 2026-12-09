@@ -190,8 +190,8 @@
       '<section class="section"><div class="section-head"><h2>門市資訊<span class="en">Store</span></h2></div>' +
       '<div class="store-card"><h3>TingMi 庭秘・台中一中街門市</h3>' +
       '<div class="store-rows">' +
-      '<div class="store-row"><b>地址</b><span>台中一中街商圈 <span class="todo">（詳細地址待提供）</span></span></div>' +
-      '<div class="store-row"><b>營業時間</b><span><span class="todo">待提供</span></span></div>' +
+      '<div class="store-row"><b>地址</b><span><a href="https://www.google.com/maps/search/?api=1&amp;query=' + encodeURIComponent('台中市北區一中街160-20號') + '" target="_blank" rel="noopener"><u>台中市北區一中街 160-20 號 1 樓</u></a></span></div>' +
+      '<div class="store-row"><b>營業時間</b><span>14:00～22:00</span></div>' +
       '<div class="store-row"><b>客服</b><span>官方 LINE @tingmi20</span></div>' +
       '</div>' +
       '<div class="channel-list"><div class="channel"><strong>門市</strong>一中街試穿</div><div class="channel"><strong>直播</strong>新款搶先看</div><div class="channel"><strong>官網</strong>購物車下單</div></div>' +
