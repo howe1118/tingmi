@@ -15,7 +15,7 @@
   // 運費：滿門檻免運，否則收運費（門檻與運費在試算表「設定」分頁改）
   // 優惠期間：原價劃掉，顯示優惠價
   function priceHtml(p) {
-    return p.listPrice > p.price ? '<span class="sale-tag">特價</span>' + money(p.price) + ' <s class="list-price">' + money(p.listPrice) + '</s>' : money(p.price);
+    return p.listPrice > p.price ? '<span class="sale-tag">' + (p.refTag ? esc(p.refTag) + ' 推薦價' : '特價') + '</span>' + money(p.price) + ' <s class="list-price">' + money(p.listPrice) + '</s>' : money(p.price);
   }
   var PAY_SUMMARY = '網銀／ATM 轉帳、無卡匯款（中信、台新）、LINE Pay';
   function shipRule() { return SETTINGS.shipFee > 0 ? '運費 ' + money(SETTINGS.shipFee) + '，滿 ' + money(SETTINGS.shipFree) + ' 免運' : '免運費'; }
@@ -585,7 +585,7 @@
       cBtn.disabled = true; msg.textContent = '確認中…';
       var ok = cartLines().filter(function (l) { return l.ok; });
       fetch(SHEET_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action: 'quote', coupon: code, items: ok.map(function (l) { return { sku: l.p.sku, label: l.v.label, qty: l.it.qty }; }) })
+        body: JSON.stringify({ action: 'quote', coupon: code, ref: REF ? REF.name : '', items: ok.map(function (l) { return { sku: l.p.sku, label: l.v.label, qty: l.it.qty }; }) })
       }).then(function (r) { return r.json(); }).then(function (res) {
         cBtn.disabled = false;
         if (!res.ok || !res.quote || !res.quote.coupon) { msg.textContent = (res && res.error) || '這個優惠碼不能使用'; return; }
@@ -898,7 +898,9 @@
       var photos = sp.photos && sp.photos.length
         ? sp.photos.map(function (x) { return { src: x.src, color: x.color || '', flat: false }; })
         : (lp ? lp.photos : []);
-      return { sku: sp.sku, name: sp.name, category: sp.category, price: sp.price, listPrice: sp.listPrice > sp.price ? sp.listPrice : 0, desc: sp.desc || '', by: sp.by || [], cover: sp.cover || 1, colors: colors, sizes: sizes, variants: variants, photos: photos };
+      var useRef = REF && sp.refPrice > 0 && sp.refPrice < sp.price;
+      return { sku: sp.sku, name: sp.name, category: sp.category, price: useRef ? sp.refPrice : sp.price, refTag: useRef ? REF.name : '',
+        listPrice: useRef ? (sp.listPrice > sp.price ? sp.listPrice : sp.price) : (sp.listPrice > sp.price ? sp.listPrice : 0), desc: sp.desc || '', by: sp.by || [], cover: sp.cover || 1, colors: colors, sizes: sizes, variants: variants, photos: photos };
     });
     INV = inv;
     var rs = res.settings || {};
