@@ -26,7 +26,7 @@
   var PROMOS = [];
   var COUPON = null; // { code, type: amount|rate, off, min }
   var DEMO = /[?&]demo=1\b/.test(location.search);
-  var DEMO_COUPONS = { LIVE100: { code: 'LIVE100', type: 'amount', off: 100, min: 1000 }, VIP9: { code: 'VIP9', type: 'rate', off: 9, min: 0 } };
+  var DEMO_COUPONS = { LIVE100: { code: 'LIVE100', type: 'amount', off: 100, min: 1000 }, ONLY5923: { code: 'ONLY5923', type: 'amount', off: 200, min: 0, skus: ['5923'] }, VIP9: { code: 'VIP9', type: 'rate', off: 9, min: 0 } };
   function rateOf(off) { off = +off || 0; if (off > 0 && off < 1) return off; return off >= 10 ? off / 100 : off / 10; }
   function zhe(off) { return String(rateOf(off) * 10).replace(/\.0+$/, '').replace('.', '') + ' 折'; }
   function promoOff(p, total, qty) {
@@ -34,15 +34,22 @@
     return total >= p.min ? Math.min(p.off, total) : 0;
   }
   function promoText(p) { return p.type === 'qty' ? '買 ' + p.min + ' 件打 ' + zhe(p.off) : '滿 ' + money(p.min) + ' 折 ' + money(p.off); }
-  function calcPrice(total, qty) {
+  // lines：[{ sku, subtotal }]，限定貨號的優惠碼要用
+  function calcPrice(total, qty, lines) {
     var parts = [], left = total, best = null, bestOff = 0;
     PROMOS.forEach(function (p) { var d = promoOff(p, total, qty); if (d > bestOff) { best = p; bestOff = d; } });
     if (best) { parts.push({ label: best.name, amount: bestOff }); left -= bestOff; }
     var couponErr = '';
     if (COUPON) {
-      if (total < COUPON.min) couponErr = '優惠碼 ' + COUPON.code + ' 要商品合計滿 ' + money(COUPON.min) + ' 才能使用';
+      var skus = COUPON.skus || [], base = left, minBase = total;
+      if (skus.length) {
+        var el = (lines || []).filter(function (l) { return skus.indexOf(String(l.sku).toUpperCase()) >= 0; }).reduce(function (n, l) { return n + l.subtotal; }, 0);
+        base = Math.min(el, left); minBase = el;
+      }
+      if (skus.length && !minBase) couponErr = '優惠碼 ' + COUPON.code + ' 只能用在 #' + skus.join('、#') + '，購物車裡沒有這些商品';
+      else if (minBase < COUPON.min) couponErr = '優惠碼 ' + COUPON.code + ' 要' + (skus.length ? '指定商品' : '商品') + '合計滿 ' + money(COUPON.min) + ' 才能使用';
       else {
-        var d = COUPON.type === 'rate' ? Math.round(left * (1 - rateOf(COUPON.off))) : Math.min(COUPON.off, left);
+        var d = COUPON.type === 'rate' ? Math.round(base * (1 - rateOf(COUPON.off))) : Math.min(COUPON.off, base);
         parts.push({ label: '優惠碼 ' + COUPON.code, amount: d }); left -= d;
       }
     }
@@ -464,7 +471,7 @@
       return (i + 1) + '. ' + l.p.name + ' #' + l.p.sku + '｜' + l.v.label + '｜' + (l.s.mode === 'stock' ? '現貨' : '預購') + '｜× ' + l.it.qty + '｜' + money(l.subtotal);
     }).join('\n') + (function () {
       var s = lines.reduce(function (n, l) { return n + l.subtotal; }, 0);
-      var q = lines.reduce(function (n, l) { return n + l.it.qty; }, 0), pr = calcPrice(s, q);
+      var q = lines.reduce(function (n, l) { return n + l.it.qty; }, 0), pr = calcPrice(s, q, lines.map(function (l) { return { sku: l.p.sku, subtotal: l.subtotal }; }));
       return '\n商品合計：' + money(s) + pr.parts.map(function (d) { return '\n' + d.label + '：-' + money(d.amount); }).join('') +
         '\n運費：' + (pr.ship ? money(pr.ship) : '免運') + '\n應付金額：' + money(pr.grand);
     })();
@@ -475,7 +482,7 @@
       '<p class="empty">購物車是空的。<br><a class="btn primary" href="#/shop" style="margin-top:14px">去逛逛</a></p>';
     var total = lines.reduce(function (n, l) { return n + (l.ok ? l.subtotal : 0); }, 0);
     var qty = lines.reduce(function (n, l) { return n + (l.ok ? l.it.qty : 0); }, 0);
-    var pr = calcPrice(total, qty), ship = pr.ship;
+    var pr = calcPrice(total, qty, lines.filter(function (l) { return l.ok; }).map(function (l) { return { sku: l.p.sku, subtotal: l.subtotal }; })), ship = pr.ship;
     var hasStock = lines.some(function (l) { return l.s.mode === 'stock'; });
     var hasPre = lines.some(function (l) { return l.s.mode === 'preorder'; });
     var bad = lines.filter(function (l) { return !l.ok; });
@@ -498,7 +505,7 @@
       (pr.next ? '<p class="cart-note free">' + esc(pr.next) + '</p>' : '') +
       (ship ? '<p class="cart-note free">再買 ' + money(SETTINGS.shipFree - (total - pr.discount)) + ' 就免運（折扣後滿 ' + money(SETTINGS.shipFree) + ' 免運）</p>' : '') +
       '<div class="coupon" id="couponBox">' + (COUPON
-        ? '<span>已使用優惠碼 <b>' + esc(COUPON.code) + '</b>（' + (COUPON.type === 'rate' ? zhe(COUPON.off) : '折 ' + money(COUPON.off)) + (COUPON.min ? '，滿 ' + money(COUPON.min) + ' 可用' : '') + '）</span><button type="button" class="link" id="couponDel">取消</button>'
+        ? '<span>已使用優惠碼 <b>' + esc(COUPON.code) + '</b>（' + (COUPON.type === 'rate' ? zhe(COUPON.off) : '折 ' + money(COUPON.off)) + (COUPON.min ? '，滿 ' + money(COUPON.min) + ' 可用' : '') + (COUPON.skus && COUPON.skus.length ? '，限 #' + esc(COUPON.skus.join('、#')) : '') + '）</span><button type="button" class="link" id="couponDel">取消</button>'
         : '<input id="couponIn" maxlength="30" placeholder="有優惠碼嗎？" autocapitalize="characters"><button type="button" class="btn ghost" id="couponBtn">使用</button>') +
         '<div class="coupon-msg" id="couponMsg" role="status">' + esc(pr.couponErr) + '</div></div>' +
       flowBox() +
@@ -550,7 +557,7 @@
       var code = document.getElementById('couponIn').value.trim().toUpperCase(), msg = document.getElementById('couponMsg');
       if (!code) { msg.textContent = '請輸入優惠碼'; return; }
       if (DEMO) {
-        if (DEMO_COUPONS[code]) { setCoupon(DEMO_COUPONS[code]); route(); } else msg.textContent = '找不到優惠碼 ' + code + '（示範可用 LIVE100、VIP9）';
+        if (DEMO_COUPONS[code]) { setCoupon(DEMO_COUPONS[code]); route(); } else msg.textContent = '找不到優惠碼 ' + code + '（示範可用 LIVE100、VIP9、ONLY5923）';
         return;
       }
       if (!SHEET_API || !ONLINE) { msg.textContent = '目前無法確認優惠碼，請稍後再試'; return; }
@@ -799,7 +806,7 @@
     if (DEMO && !demoApplied) applyDemo();
     if (DEMO && !document.getElementById('demoBar')) {
       var bar = document.createElement('div'); bar.id = 'demoBar'; bar.className = 'demo-bar';
-      bar.innerHTML = '示範模式：前 3 款示範特價、滿 3,000 折 300、兩件 9 折，優惠碼可試 LIVE100、VIP9。不會真的下單。';
+      bar.innerHTML = '示範模式：前 3 款示範特價、滿 3,000 折 300、兩件 9 折，優惠碼可試 LIVE100、VIP9、ONLY5923（限 #5923 折 200）。不會真的下單。';
       document.querySelector('.notice-bar').insertAdjacentElement('afterend', bar);
     }
     var h = location.hash.replace(/^#\/?/, '');
