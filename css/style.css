@@ -321,7 +321,7 @@ main { max-width: 1080px; margin: 0 auto; outline: none; min-height: 60vh; }
 .checkout { margin: 18px 16px 0; padding: 18px 16px; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); display: grid; gap: 12px; }
 .checkout h3 { margin: 0; font-family: var(--serif-zh); font-size: 17px; letter-spacing: 1px; }
 .checkout label { display: grid; gap: 4px; font-size: 13.5px; font-weight: 600; }
-.checkout input[type=text], .checkout input:not([type]), .checkout input[type=tel], .checkout textarea {
+.checkout input[type=text], .checkout input:not([type]), .checkout input[type=tel], .checkout input[type=email], .checkout textarea {
   width: 100%; min-height: 46px; border-radius: 10px; border: 1px solid var(--line); background: #fff;
   padding: 10px 12px; font: inherit; font-size: 16px; font-weight: 400; color: var(--ink);
 }
