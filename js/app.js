@@ -11,7 +11,7 @@
   var API = '/api';
   var CFG = window.TINGMI_CONFIG || {};
   var SHEET_API = String(CFG.sheetApi || '').trim();   // 有填：商品、庫存、訂單都走 Google 試算表後台
-  var SETTINGS = { acceptOrders: true, cod: false, shipFree: 2000, shipFee: 60, payDeadlineText: '下單隔日中午 12:00 前' };
+  var SETTINGS = { acceptOrders: true, cod: false, shipFree: 2000, shipFee: 60, payDeadlineText: '下單後 24 小時內' };
   // 運費：滿門檻免運，否則收運費（門檻與運費在試算表「設定」分頁改）
   var PAY_SUMMARY = '網銀／ATM 轉帳、無卡匯款（中信、台新）、LINE Pay';
   function shipRule() { return SETTINGS.shipFee > 0 ? '運費 ' + money(SETTINGS.shipFee) + '，滿 ' + money(SETTINGS.shipFree) + ' 免運' : '免運費'; }
@@ -662,7 +662,6 @@
       '<li><b>已付款</b>店家確認入帳後安排出貨：現貨約 3 個工作日，預購約 7～30 天。</li>' +
       '</ol><p class="hint">應付金額以送出訂單後頁面顯示、也就是後台計算的金額為準。</p></div>';
   }
-  var PENDING = '<p class="pending">這部分的詳細規定店家正在確認，正式公告前如有問題，請私訊官方 LINE <b>@tingmi20</b>。</p>';
   var INFO = {
     shopping: { t: '購物須知', h: function () {
       return '<h2>如何下單</h2><p>在官網把商品加入購物車，填寫收件資料（7-11 門市）後送出。也可以私訊官方 LINE @tingmi20 下單。</p>' +
@@ -680,19 +679,23 @@
         '<h2>取貨</h2><p>到店後請在 7 天內取貨，取貨需核對姓名。</p>';
     } },
     preorder: { t: '預購說明', h: function () {
-      return '<p>標示「預購」的商品需向廠商叫貨，付款後約 7～30 天到貨出貨，實際時間依廠商出貨狀況。若遇缺貨或延遲，我們會私訊通知您。</p>' +
-        '<h2>付款後取消</h2>' + PENDING;
+      return '<p>標示「預購」的商品需向廠商叫貨，付款後約 7～30 天到貨出貨，實際時間依廠商出貨狀況。若遇缺貨或延遲，我們會私訊通知您；若廠商確定缺貨無法出貨，將全額退款。</p>' +
+        '<h2>付款後取消</h2><p>預購商品付款後即向廠商叫貨，<b>付款後無法取消訂單</b>。收到商品後一樣享有 7 天猶豫期，可依<a href="#/info/returns"><u>退換貨說明</u></a>辦理。</p>' +
+        '<h2>逾期未付款</h2><p>未在付款期限內付款，訂單將由店家取消。</p>';
     } },
     returns: { t: '退換貨說明', h: function () {
       return '<p>依《消費者保護法》，網路購物享有收到商品後 7 天的猶豫期（非試用期）。</p>' +
-        '<h2>瑕疵或寄錯</h2><p>收到商品請先檢查，若有瑕疵或寄錯，請在 7 天內拍照私訊官方 LINE @tingmi20。</p>' +
-        '<h2>換貨、退貨流程與退款時間</h2>' + PENDING;
+        '<h2>申請方式</h2><p>收到商品 7 天內，私訊官方 LINE @tingmi20，提供訂單編號與想換貨或退貨的商品，我們會回覆寄回方式。</p>' +
+        '<h2>商品條件</h2><p>退回的商品需<b>吊牌完整、未穿洗、無異味</b>，並連同原包裝寄回。</p>' +
+        '<h2>換貨</h2><p>每筆商品可更換尺寸或顏色<b>一次</b>（需有庫存），換貨的寄回與寄出運費由客人負擔。</p>' +
+        '<h2>退貨與退款</h2><p>退貨寄回運費由客人負擔。店家收到退貨並確認商品狀況後，<b>7 個工作天內</b>退款到您提供的帳戶。</p>' +
+        '<h2>瑕疵或寄錯</h2><p>收到商品請先檢查，若有瑕疵或寄錯，請在 7 天內拍照私訊官方 LINE。<b>運費由店家負擔</b>，可換貨或全額退款。</p>';
     } },
     privacy: { t: '隱私政策', h: function () {
       return '<h2>我們收集的資料</h2><p>姓名、手機、7-11 門市、選填的 IG／TikTok 名稱與備註。</p>' +
         '<h2>用途</h2><p>只用於處理訂單、出貨、付款核對與客服聯繫，不會提供給與訂單無關的第三方。寄件時，姓名與手機會提供給物流（7-11）用於取貨核對。</p>' +
         '<h2>資料存放</h2><p>訂單資料存放在店家的 Google 帳號，只有店家可以查看。顧客只能用「訂單編號＋下單手機」回報付款，無法查看其他人的訂單。</p>' +
-        '<h2>保存期限與刪除</h2>' + PENDING +
+        '<h2>保存期限與刪除</h2><p>訂單資料依會計法規作為交易憑證，保存至訂單完成後 <b>5 年</b>，期滿刪除。</p>' +
         '<h2>查詢或刪除您的資料</h2><p>請私訊官方 LINE @tingmi20。</p>';
     } }
   };
@@ -772,7 +775,7 @@
     var rs = res.settings || {};
     SETTINGS = { acceptOrders: rs.acceptOrders !== false, cod: !!rs.cod,
       shipFree: typeof rs.shipFree === 'number' ? rs.shipFree : 2000, shipFee: typeof rs.shipFee === 'number' ? rs.shipFee : 60,
-      payDeadlineText: rs.payDeadlineText || '下單隔日中午 12:00 前' };
+      payDeadlineText: rs.payDeadlineText || '下單後 24 小時內' };
     ONLINE = true;
   }
   function loadInventory() {
