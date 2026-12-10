@@ -517,7 +517,7 @@
       '<div class="two"><label>7-11 門市名稱<input name="storeName" maxlength="40" required placeholder="例如：一中門市"></label>' +
       '<label>門市店號<input name="storeId" inputmode="numeric" maxlength="6" required placeholder="6 位數字"></label></div>' +
       '<p class="hint">門市店號可以在 <a href="https://emap.pcsc.com.tw/" target="_blank" rel="noopener">7-11 門市查詢</a> 找到。</p>' +
-      '<label>IG / TikTok 名稱（選填）<input name="social" maxlength="60" placeholder="方便我們核對直播訂單"></label>' +
+      '<label>Email<input name="email" type="email" inputmode="email" autocomplete="email" maxlength="80" placeholder="出貨時會寄通知到這裡"></label>' +
       '<label>備註（選填）<textarea name="note" maxlength="300" rows="2"></textarea></label>' +
       (hasStock && hasPre ? '<fieldset class="ship"><legend>現貨和預購一起買，要怎麼寄？</legend>' +
         '<label><input type="radio" name="ship" value="together" checked> 等預購到齊一起寄</label>' +
@@ -581,6 +581,7 @@
       if (!/^09\d{8}$/.test(phone)) return show('手機號碼請填 09 開頭共 10 碼', f.phone);
       if (!f.storeName.value.trim()) return show('請填寫 7-11 門市名稱', f.storeName);
       if (!/^\d{6}$/.test(f.storeId.value.trim())) return show('7-11 門市店號是 6 位數字', f.storeId);
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.value.trim())) return show('請填寫正確的 Email，出貨通知會寄到這裡', f.email);
       if (!f.agree.checked) return show('請先勾選同意個資使用說明', f.agree);
       if (DEMO) return show('這是示範模式，不會真的下單。要正式下單請到 tingmi.tw（網址不要加 ?demo=1）。');
       if (!ONLINE) return show(offlineMsg());
@@ -594,7 +595,7 @@
         method: 'POST', headers: { 'Content-Type': SHEET_API ? 'text/plain;charset=utf-8' : 'application/json' },
         body: JSON.stringify({
           items: ok.map(function (l) { return { sku: l.p.sku, label: l.v.label, qty: l.it.qty }; }),
-          customer: { name: f.name.value.trim(), phone: phone, storeName: f.storeName.value.trim(), storeId: f.storeId.value.trim(), social: f.social.value.trim(), note: f.note.value.trim() },
+          customer: { name: f.name.value.trim(), phone: phone, storeName: f.storeName.value.trim(), storeId: f.storeId.value.trim(), email: f.email.value.trim(), note: f.note.value.trim() },
           shipTogether: f.ship ? f.ship.value : 'together', payment: f.payment.value || 'transfer', agree: true, requestId: reqId,
           coupon: COUPON ? COUPON.code : ''
         })
@@ -783,7 +784,7 @@
         '<h2>瑕疵或寄錯</h2><p>收到商品請先檢查，若有瑕疵或寄錯，請在 7 天內拍照私訊官方 LINE。<b>運費由店家負擔</b>，可換貨或全額退款。</p>';
     } },
     privacy: { t: '隱私政策', h: function () {
-      return '<h2>我們收集的資料</h2><p>姓名、手機、7-11 門市、選填的 IG／TikTok 名稱與備註。</p>' +
+      return '<h2>我們收集的資料</h2><p>姓名、手機、7-11 門市、Email 與備註。</p>' +
         '<h2>用途</h2><p>只用於處理訂單、出貨、付款核對與客服聯繫，不會提供給與訂單無關的第三方。寄件時，姓名與手機會提供給物流（7-11）用於取貨核對。</p>' +
         '<h2>資料存放</h2><p>訂單資料存放在店家的 Google 帳號，只有店家可以查看。顧客只能用「訂單編號＋下單手機」回報付款，無法查看其他人的訂單。</p>' +
         '<h2>保存期限與刪除</h2><p>訂單資料依會計法規作為交易憑證，保存至訂單完成後 <b>5 年</b>，期滿刪除。</p>' +
