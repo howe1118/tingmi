@@ -3,5 +3,7 @@
 // 留空時，網站使用 site/data/products.js 的商品資料，訂單送到本機預覽伺服器（手機預覽.bat）。
 window.TINGMI_CONFIG = {
   liveUrl: 'https://tingmi-tiktok.vercel.app/',
+  // 專屬連結代號：tingmi.tw/?by=代號 → 試算表「負責人」欄要填的名字
+  staff: { tingting: '庭庭', zz: 'ㄗㄗ' },
   sheetApi: 'https://script.google.com/macros/s/AKfycbyo0WOsGJ9LsiwN-aj2yLBGFOfctWJ24yPHJVpMZXEqPsAdka-61UCBEBR5XhI61SoP/exec'
 };

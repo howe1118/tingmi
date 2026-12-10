@@ -163,6 +163,27 @@
     var s = pStatus(p);
     return (s === 'stock' ? '【現貨】' : s === 'preorder' ? '【預購】' : s === 'mixed' ? '【現貨／預購】' : '') + p.name;
   }
+  // 專屬連結（例如 tingmi.tw/?by=tingting）：記住是誰帶來的客人，7 天內下單都算她的
+  var STAFF = CFG.staff || {}, REF = null;
+  (function () {
+    var m = location.search.match(/[?&]by=([^&#]+)/), now = Date.now();
+    try {
+      if (m) {
+        var code = decodeURIComponent(m[1]).toLowerCase(), name = STAFF[code];
+        if (!name) Object.keys(STAFF).forEach(function (k) { if (STAFF[k] === decodeURIComponent(m[1])) { code = k; name = STAFF[k]; } });
+        if (name) { REF = { code: code, name: name, t: now }; localStorage.setItem('tingmi_ref', JSON.stringify(REF)); if (!location.hash || location.hash === '#/') location.replace('#/by/' + code); }
+      }
+      if (!REF) { var s = JSON.parse(localStorage.getItem('tingmi_ref') || 'null'); if (s && now - s.t < 7 * 864e5 && STAFF[s.code]) REF = s; }
+    } catch (e) { }
+  })();
+  function viewStaff(code) {
+    var name = STAFF[code];
+    if (!name) return viewHome();
+    var list = visible().filter(function (p) { return (p.by || []).indexOf(name) >= 0; });
+    return '<section class="section staff-head"><div class="section-head"><h1>' + esc(name) + ' 推薦<span class="en">Picks</span></h1><a href="#/shop">逛全部商品</a></div>' +
+      '<p class="cart-note">' + esc(name) + ' 在 IG 介紹的款式都在這裡，直接選顏色尺寸加入購物車就能下單。</p></section>' +
+      (list.length ? grid(list) : '<p class="empty">商品整理中，先看看<a href="#/shop">全部商品</a>。</p>');
+  }
   function visible() { return PRODUCTS.filter(function (p) { return pStatus(p) !== 'hidden'; }); }
 
   // ---------- 購物車（存在這支手機的瀏覽器裡） ----------
@@ -596,6 +617,7 @@
         body: JSON.stringify({
           items: ok.map(function (l) { return { sku: l.p.sku, label: l.v.label, qty: l.it.qty }; }),
           customer: { name: f.name.value.trim(), phone: phone, storeName: f.storeName.value.trim(), storeId: f.storeId.value.trim(), email: f.email.value.trim(), note: f.note.value.trim() },
+          ref: REF ? REF.name : '',
           shipTogether: f.ship ? f.ship.value : 'together', payment: f.payment.value || 'transfer', agree: true, requestId: reqId,
           coupon: COUPON ? COUPON.code : ''
         })
@@ -821,6 +843,8 @@
       var p = bySku(parts[1]); tab = '';
       app.innerHTML = viewProduct(parts[1]);
       if (p && pStatus(p) !== 'hidden') { bindProduct(p); title = titleOf(p) + ' #' + p.sku + '｜TingMi 庭秘'; }
+    } else if (parts[0] === 'by' && parts[1]) {
+      tab = 'home'; app.innerHTML = viewStaff(String(parts[1]).toLowerCase()); title = (STAFF[String(parts[1]).toLowerCase()] || '') + ' 推薦｜TingMi 庭秘';
     } else if (parts[0] === 'shop') {
       var cat = (CATEGORIES.indexOf(parts[1]) >= 0 || parts[1] === '現貨') ? parts[1] : '';
       tab = 'shop'; app.innerHTML = viewShop(cat); title = (cat || '全部商品') + '｜TingMi 庭秘';
@@ -874,7 +898,7 @@
       var photos = sp.photos && sp.photos.length
         ? sp.photos.map(function (x) { return { src: x.src, color: x.color || '', flat: false }; })
         : (lp ? lp.photos : []);
-      return { sku: sp.sku, name: sp.name, category: sp.category, price: sp.price, listPrice: sp.listPrice > sp.price ? sp.listPrice : 0, desc: sp.desc || '', cover: sp.cover || 1, colors: colors, sizes: sizes, variants: variants, photos: photos };
+      return { sku: sp.sku, name: sp.name, category: sp.category, price: sp.price, listPrice: sp.listPrice > sp.price ? sp.listPrice : 0, desc: sp.desc || '', by: sp.by || [], cover: sp.cover || 1, colors: colors, sizes: sizes, variants: variants, photos: photos };
     });
     INV = inv;
     var rs = res.settings || {};
