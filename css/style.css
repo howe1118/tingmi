@@ -425,3 +425,7 @@ a.channel:active { background: #fff; }
   .hb-arch { padding-top: 22px; }
   .hb-logo img { max-width: 160px; }
 }
+
+/* 優惠價 */
+.list-price { color: var(--muted); font-weight: 400; font-size: .82em; margin-left: 2px; }
+.sale-tag { display: inline-block; background: #b4535a; color: #fff; font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 4px; margin-right: 6px; vertical-align: 2px; }

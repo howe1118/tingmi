@@ -13,6 +13,10 @@
   var SHEET_API = String(CFG.sheetApi || '').trim();   // 有填：商品、庫存、訂單都走 Google 試算表後台
   var SETTINGS = { acceptOrders: true, cod: false, shipFree: 2000, shipFee: 60, payDeadlineText: '下單後 24 小時內' };
   // 運費：滿門檻免運，否則收運費（門檻與運費在試算表「設定」分頁改）
+  // 優惠期間：原價劃掉，顯示優惠價
+  function priceHtml(p) {
+    return p.listPrice > p.price ? '<span class="sale-tag">特價</span>' + money(p.price) + ' <s class="list-price">' + money(p.listPrice) + '</s>' : money(p.price);
+  }
   var PAY_SUMMARY = '網銀／ATM 轉帳、無卡匯款（中信、台新）、LINE Pay';
   function shipRule() { return SETTINGS.shipFee > 0 ? '運費 ' + money(SETTINGS.shipFee) + '，滿 ' + money(SETTINGS.shipFree) + ' 免運' : '免運費'; }
   function shipFor(total) { return SETTINGS.shipFee > 0 && total > 0 && total < SETTINGS.shipFree ? SETTINGS.shipFee : 0; }
@@ -143,7 +147,7 @@
       '<div class="card-img">' + imgTag(cover(p), titleOf(p)) + badgeHtml(pStatus(p)) + '</div>' +
       '<div class="card-body"><div class="card-sku">#' + esc(p.sku) + '</div>' +
       '<div class="card-name">' + esc(titleOf(p)) + '</div>' +
-      '<div class="price">' + money(p.price) + '</div>' +
+      '<div class="price">' + priceHtml(p) + '</div>' +
       '<div class="dots">' + p.colors.map(function (c) { return '<i>' + esc(c) + '</i>'; }).join('') + '</div>' +
       '</div></a>';
   }
@@ -267,7 +271,7 @@
 
       '<div class="pdp-info"><div class="pdp-sku">貨號 #' + esc(p.sku) + '・' + esc(p.category) + '</div>' +
       '<h1 class="pdp-title">' + esc(titleOf(p)) + '</h1>' +
-      '<div class="pdp-price">' + money(p.price) + '</div>' +
+      '<div class="pdp-price">' + priceHtml(p) + '</div>' +
       (p.desc ? '<p class="pdp-desc">' + esc(p.desc) + '</p>' : '') +
       '<div class="preorder-box" id="stockBox"></div>' +
 
@@ -769,7 +773,7 @@
       var photos = sp.photos && sp.photos.length
         ? sp.photos.map(function (x) { return { src: x.src, color: x.color || '', flat: false }; })
         : (lp ? lp.photos : []);
-      return { sku: sp.sku, name: sp.name, category: sp.category, price: sp.price, desc: sp.desc || '', cover: sp.cover || 1, colors: colors, sizes: sizes, variants: variants, photos: photos };
+      return { sku: sp.sku, name: sp.name, category: sp.category, price: sp.price, listPrice: sp.listPrice > sp.price ? sp.listPrice : 0, desc: sp.desc || '', cover: sp.cover || 1, colors: colors, sizes: sizes, variants: variants, photos: photos };
     });
     INV = inv;
     var rs = res.settings || {};
