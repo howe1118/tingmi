@@ -11,8 +11,10 @@
   var API = '/api';
   var CFG = window.TINGMI_CONFIG || {};
   var SHEET_API = String(CFG.sheetApi || '').trim();   // 有填：商品、庫存、訂單都走 Google 試算表後台
-  var SETTINGS = { acceptOrders: true, cod: false, shipFree: 2000, shipFee: 60 };
+  var SETTINGS = { acceptOrders: true, cod: false, shipFree: 2000, shipFee: 60, payDeadlineText: '下單隔日中午 12:00 前' };
   // 運費：滿門檻免運，否則收運費（門檻與運費在試算表「設定」分頁改）
+  var PAY_SUMMARY = '網銀／ATM 轉帳、無卡匯款（中信、台新）、LINE Pay';
+  function shipRule() { return SETTINGS.shipFee > 0 ? '運費 ' + money(SETTINGS.shipFee) + '，滿 ' + money(SETTINGS.shipFree) + ' 免運' : '免運費'; }
   function shipFor(total) { return SETTINGS.shipFee > 0 && total > 0 && total < SETTINGS.shipFree ? SETTINGS.shipFee : 0; }
   var SIZE_ORDER = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'F'];
   var CATEGORIES = ['洋裝', '套裝', '上衣', '外套', '褲子'];
@@ -66,7 +68,14 @@
       document.body.appendChild(t); t.focus(); t.select(); t.setSelectionRange(0, text.length);
       var ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
       document.body.removeChild(t);
-      if (ok) done(); else toast('無法自動複製，請長按訊息選取複製');
+      if (ok) return done();
+      // 備案：直接把畫面上的訊息反白選好，客人按「複製」或長按就能複製
+      var box = document.getElementById('goMsg');
+      if (box && !document.getElementById('goModal').hidden) {
+        var r = document.createRange(); r.selectNodeContents(box);
+        var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+        toast('已幫你反白訊息，請按「複製」或長按複製');
+      } else toast('無法自動複製，請長按訊息選取複製');
     }
     if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, fallback);
     else fallback();
@@ -182,17 +191,18 @@
       '<div class="hb-cta"><a class="btn primary" href="#/shop">逛全部商品</a><a class="btn ghost" href="#/search">輸入貨號找款</a></div>' +
       '</div></section>' +
 
-      '<section class="section"><div class="section-head"><h2>分類<span class="en">Category</span></h2></div>' +
-      '<div class="cat-tiles">' + tiles + '</div></section>' +
-
+      // 封面下面先放商品（含價格），讓客人更快看到可以買的款
       (stockList.length ? '<section class="section"><div class="section-head"><h2>現貨快速出<span class="en">In Stock</span></h2><a href="#/shop/現貨">看全部 ' + stockList.length + ' 款</a></div></section>' + grid(stockList.slice(0, 4)) : '') +
-
-      '<section class="section"><div class="section-head"><h2>試穿看看<span class="en">Try-on</span></h2></div>' +
-      '<div class="tryon-rail">' + tryon + '</div>' +
-      '<p class="tryon-note">以上為固定模特的穿搭示意，實際顏色以商品為準。</p></section>' +
 
       '<section class="section"><div class="section-head"><h2>新品<span class="en">New In</span></h2><a href="#/shop">看全部 ' + list.length + ' 款</a></div></section>' +
       grid(list.slice(0, 8)) +
+
+      '<section class="section"><div class="section-head"><h2>分類<span class="en">Category</span></h2></div>' +
+      '<div class="cat-tiles">' + tiles + '</div></section>' +
+
+      '<section class="section"><div class="section-head"><h2>穿搭示範<span class="en">Styling</span></h2></div>' +
+      '<div class="tryon-rail">' + tryon + '</div>' +
+      '<p class="tryon-note">以上為固定模特的穿搭示範照，實際顏色以商品為準。AI 虛擬試穿功能規劃中。</p></section>' +
 
       '<section class="section"><div class="section-head"><h2>門市資訊<span class="en">Store</span></h2></div>' +
       '<div class="store-card"><h3>TingMi 庭秘・台中一中街門市</h3>' +
@@ -275,8 +285,8 @@
       '<div><dt>可選規格</dt><dd>' + esc(p.variants.map(function (v) { return v.label; }).join('、')) + '</dd></div>' +
       '<div><dt>材質／彈性</dt><dd class="muted">待核對，請私訊官方 LINE</dd></div>' +
       '<div><dt>下單方式</dt><dd>加入購物車後在官網結帳，或私訊官方 LINE @tingmi20</dd></div>' +
-      '<div><dt>付款方式</dt><dd>訂單確認後以轉帳付款</dd></div>' +
-      '<div><dt>出貨</dt><dd>7-11 門市取貨；現貨約 3 個工作日，預購 7～30 天</dd></div>' +
+      '<div><dt>付款方式</dt><dd>' + PAY_SUMMARY + '（送出訂單後付款，<a href="#/info/shopping"><u>購物須知</u></a>）</dd></div>' +
+      '<div><dt>出貨</dt><dd>7-11 店到店；' + shipRule() + '；現貨約 3 個工作日，預購 7～30 天</dd></div>' +
       '</dl></div></div>' +
 
       '<div class="pdp-cta"><div class="picked" id="pickedLine">請先選擇' + (hasSize ? '顏色和尺寸' : '顏色') + '</div>' +
@@ -432,7 +442,7 @@
       '<div class="cart-sum sub"><span>運費（7-11 店到店）</span><b>' + (ship ? money(ship) : '免運') + '</b></div>' +
       '<div class="cart-sum"><span>應付金額</span><b>' + money(total + ship) + '</b></div>' +
       (ship ? '<p class="cart-note free">再買 ' + money(SETTINGS.shipFree - total) + ' 就免運（滿 ' + money(SETTINGS.shipFree) + ' 免運）</p>' : '') +
-      '<p class="cart-note">轉帳帳號會在確認訂單後通知您。</p>' +
+      flowBox() +
 
       '<form class="checkout" id="checkout" novalidate>' +
       '<h3>收件資料（7-11 門市取貨）</h3>' +
@@ -446,9 +456,9 @@
       (hasStock && hasPre ? '<fieldset class="ship"><legend>現貨和預購一起買，要怎麼寄？</legend>' +
         '<label><input type="radio" name="ship" value="together" checked> 等預購到齊一起寄</label>' +
         '<label><input type="radio" name="ship" value="separate"> 現貨先寄，預購到了再寄（第二次寄送的運費由客服確認）</label></fieldset>' : '') +
-      '<fieldset class="ship"><legend>付款方式</legend><label><input type="radio" name="payment" value="transfer" checked> 銀行轉帳（訂單確認後通知帳號）</label>' +
+      '<fieldset class="ship"><legend>付款方式</legend><label><input type="radio" name="payment" value="transfer" checked> 先付款：' + PAY_SUMMARY + '（送出後顯示付款資訊）</label>' +
       (SETTINGS.cod ? '<label><input type="radio" name="payment" value="cod"> 7-11 取貨付款</label>' : '') + '</fieldset>' +
-      '<label class="agree"><input type="checkbox" name="agree"> 我同意 TingMi 庭秘使用以上姓名、手機與門市資料處理這筆訂單和出貨，不會提供給無關的第三方。</label>' +
+      '<label class="agree"><input type="checkbox" name="agree"> 我已閱讀<a href="#/info/shopping" target="_blank"><u>購物須知</u></a>與<a href="#/info/privacy" target="_blank"><u>隱私政策</u></a>，同意 TingMi 庭秘使用以上姓名、手機與門市資料處理這筆訂單和出貨。</label>' +
       '<div class="form-err" id="formErr" role="alert"></div>' +
       '<button class="btn primary block" type="submit" id="submitBtn"' + (bad.length || !SETTINGS.acceptOrders ? ' disabled' : '') + '>送出訂單</button>' +
       (!SETTINGS.acceptOrders ? '<p class="hint warn">官網暫停接單中，請改用下面的 LINE 下單。</p>' : ONLINE ? '' : '<p class="hint warn">' + offlineMsg() + '</p>') +
@@ -488,18 +498,22 @@
       if (!ONLINE) return show(offlineMsg());
       var ok = cartLines().filter(function (l) { return l.ok; });
       var btn = document.getElementById('submitBtn'); btn.disabled = true; btn.textContent = '送出中…'; show('');
+      // 這次結帳的請求編號：網路重試或重按時沿用同一個，後台只會成立一筆訂單
+      var reqId = sessionStorage.getItem('tingmi_req');
+      if (!reqId) { reqId = 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); sessionStorage.setItem('tingmi_req', reqId); }
       // 試算表後台用 text/plain 送出，瀏覽器才不會先多問一次（Apps Script 不回應那種詢問）
       fetch(SHEET_API || API + '/orders', {
         method: 'POST', headers: { 'Content-Type': SHEET_API ? 'text/plain;charset=utf-8' : 'application/json' },
         body: JSON.stringify({
           items: ok.map(function (l) { return { sku: l.p.sku, label: l.v.label, qty: l.it.qty }; }),
           customer: { name: f.name.value.trim(), phone: phone, storeName: f.storeName.value.trim(), storeId: f.storeId.value.trim(), social: f.social.value.trim(), note: f.note.value.trim() },
-          shipTogether: f.ship ? f.ship.value : 'together', payment: f.payment.value || 'transfer', agree: true
+          shipTogether: f.ship ? f.ship.value : 'together', payment: f.payment.value || 'transfer', agree: true, requestId: reqId
         })
       }).then(function (r) { return r.json(); }).then(function (res) {
         if (!res.ok) { btn.disabled = false; btn.textContent = '送出訂單'; show(res.error || '送出失敗，請再試一次'); return loadInventory().then(function () { }); }
         res.order.phone = phone; // 只存在客人自己的瀏覽器，給「我已付款」帶入
         sessionStorage.setItem('tingmi_last_order', JSON.stringify(res.order));
+        sessionStorage.removeItem('tingmi_req');
         cartSave([]);
         loadInventory().then(function () { location.hash = '#/done/' + res.order.id; });
       }).catch(function () {
@@ -516,6 +530,8 @@
     }).join('\n') + '\n應付金額：' + money(o.grand != null ? o.grand : o.total) + (o.shipping ? '（含運費 ' + money(o.shipping) + '）' : '');
     return '<div class="done"><div class="done-mark" aria-hidden="true">✓</div><h1>訂單已送出</h1>' +
       '<p>訂單編號 <b class="oid">' + esc(o.id) + '</b></p>' +
+      '<p class="status-line">目前狀態：<b class="st-chip">待付款</b>' + (o.deadline ? '　付款期限：<b>' + esc(o.deadline) + '</b>' : '') + '</p>' +
+      '<p class="cart-note">商品已為您保留，請在期限內付款並回報；逾期未付款，訂單不成立。應付金額以本頁與後台計算為準。</p>' +
       '<ul class="done-list">' + o.items.map(function (it) {
         return '<li><span>' + esc(it.name) + ' #' + esc(it.sku) + '<br><small>' + esc(it.label) + '｜' + (it.type === 'stock' ? '現貨' : '預購') + '｜× ' + it.qty + '</small></span><b>' + money(it.subtotal) + '</b></li>';
       }).join('') + '</ul>' +
@@ -533,7 +549,7 @@
 
   // ---------- 付款資訊與「我已付款」 ----------
   var PAY = {
-    deadline: '請於下單隔日中午 12:00 前完成付款並回報。未付款＝訂單不成立。',
+    deadline: function () { return '請於' + SETTINGS.payDeadlineText + '完成付款並回報。逾期未付款，訂單不成立。'; },
     banks: [
       { title: '網銀／ATM 轉帳', bank: '台灣銀行', code: '004', acct: '249001015965' },
       { title: '無卡匯款・中國信託', bank: '中國信託', code: '822', acct: '026540253456' },
@@ -548,7 +564,7 @@
   function payInfo(amount) {
     return '<section class="pay"><h2>付款方式</h2>' +
       (amount ? '<p class="pay-amt">應付金額 <b>' + money(amount) + '</b></p>' : '') +
-      '<p class="pay-due">' + PAY.deadline + '</p>' +
+      '<p class="pay-due">' + PAY.deadline() + '</p>' +
       PAY.banks.map(function (b) {
         return '<div class="pay-card"><h3>' + b.title + '</h3>' +
           '<div class="pay-row"><span>' + b.bank + '（銀行代號）</span><b>' + b.code + '</b><button type="button" class="pay-copy" data-copy="' + b.code + '">複製</button></div>' +
@@ -603,7 +619,7 @@
       }).then(function (r) { return r.json(); }).then(function (res) {
         if (!res.ok) { btn.disabled = false; btn.textContent = '我已付款，送出回報'; return show(res.error || '送出失敗，請再試一次'); }
         form.outerHTML = '<div class="pay-ok"><div class="done-mark" aria-hidden="true">✓</div><h3>已收到您的付款回報</h3>' +
-          '<p>訂單 ' + esc(id) + '，我們核對入帳後就會安排出貨，謝謝您！</p></div>';
+          '<p>訂單 ' + esc(id) + ' 目前狀態：<b class="st-chip">待核帳</b></p><p>我們核對入帳後會改為「已付款」並安排出貨，謝謝您！</p></div>';
       }).catch(function () {
         btn.disabled = false; btn.textContent = '我已付款，送出回報';
         show('網路不穩，回報沒有送出，請再按一次。');
@@ -636,6 +652,55 @@
   document.getElementById('goCopy').addEventListener('click', function () { copyText(lineText); });
 
   // ---------- 路由 ----------
+  // ---------- 購物流程與購物資訊 ----------
+  // 顧客看到的訂單狀態（和試算表「訂單」分頁的狀態一致）
+  function flowBox() {
+    return '<div class="flow"><h3>下單流程</h3><ol>' +
+      '<li><b>送出訂單</b>系統依目前庫存保留商品，並計算應付金額（含運費）。</li>' +
+      '<li><b>待付款</b>訂單完成頁會顯示付款帳號；請在' + esc(SETTINGS.payDeadlineText) + '付款。逾期未付款，訂單不成立。</li>' +
+      '<li><b>待核帳</b>付款後按「我已付款」回報，店家核對入帳中。</li>' +
+      '<li><b>已付款</b>店家確認入帳後安排出貨：現貨約 3 個工作日，預購約 7～30 天。</li>' +
+      '</ol><p class="hint">應付金額以送出訂單後頁面顯示、也就是後台計算的金額為準。</p></div>';
+  }
+  var PENDING = '<p class="pending">這部分的詳細規定店家正在確認，正式公告前如有問題，請私訊官方 LINE <b>@tingmi20</b>。</p>';
+  var INFO = {
+    shopping: { t: '購物須知', h: function () {
+      return '<h2>如何下單</h2><p>在官網把商品加入購物車，填寫收件資料（7-11 門市）後送出。也可以私訊官方 LINE @tingmi20 下單。</p>' +
+        flowBox() +
+        '<h2>付款方式</h2><ul><li>網銀／ATM 轉帳（台灣銀行）</li><li>無卡匯款（中國信託、台新銀行，擇一）</li><li>LINE Pay</li></ul>' +
+        '<p>帳號會在訂單送出後的頁面顯示。付款後請到<a href="#/pay"><u>付款回報</u></a>填寫訂單編號與下單手機。</p>' +
+        (SETTINGS.cod ? '<p>目前也提供 7-11 取貨付款。</p>' : '<p>目前不提供貨到付款。</p>') +
+        '<h2>商品顏色</h2><p>商品照片可能因螢幕設定與實品有些微色差，以實品為準。首頁「穿搭示範」為固定模特的示意照。</p>';
+    } },
+    shipping: { t: '配送與運費', h: function () {
+      return '<h2>配送方式</h2><p>7-11 店到店，請在結帳時填寫門市名稱與 6 位數店號。</p>' +
+        '<h2>運費</h2><p>' + shipRule() + '（以商品合計計算）。</p>' +
+        '<h2>出貨時間</h2><ul><li>現貨：確認入帳後約 3 個工作日出貨。</li><li>預購：約 7～30 天，依廠商到貨時間。</li>' +
+        '<li>現貨和預購一起買，可以選「等預購到齊一起寄」或「現貨先寄」。分兩次寄時，第二次的運費由客服確認。</li></ul>' +
+        '<h2>取貨</h2><p>到店後請在 7 天內取貨，取貨需核對姓名。</p>';
+    } },
+    preorder: { t: '預購說明', h: function () {
+      return '<p>標示「預購」的商品需向廠商叫貨，付款後約 7～30 天到貨出貨，實際時間依廠商出貨狀況。若遇缺貨或延遲，我們會私訊通知您。</p>' +
+        '<h2>付款後取消</h2>' + PENDING;
+    } },
+    returns: { t: '退換貨說明', h: function () {
+      return '<p>依《消費者保護法》，網路購物享有收到商品後 7 天的猶豫期（非試用期）。</p>' +
+        '<h2>瑕疵或寄錯</h2><p>收到商品請先檢查，若有瑕疵或寄錯，請在 7 天內拍照私訊官方 LINE @tingmi20。</p>' +
+        '<h2>換貨、退貨流程與退款時間</h2>' + PENDING;
+    } },
+    privacy: { t: '隱私政策', h: function () {
+      return '<h2>我們收集的資料</h2><p>姓名、手機、7-11 門市、選填的 IG／TikTok 名稱與備註。</p>' +
+        '<h2>用途</h2><p>只用於處理訂單、出貨、付款核對與客服聯繫，不會提供給與訂單無關的第三方。寄件時，姓名與手機會提供給物流（7-11）用於取貨核對。</p>' +
+        '<h2>資料存放</h2><p>訂單資料存放在店家的 Google 帳號，只有店家可以查看。顧客只能用「訂單編號＋下單手機」回報付款，無法查看其他人的訂單。</p>' +
+        '<h2>保存期限與刪除</h2>' + PENDING +
+        '<h2>查詢或刪除您的資料</h2><p>請私訊官方 LINE @tingmi20。</p>';
+    } }
+  };
+  function viewInfo(key) {
+    var nav = Object.keys(INFO).map(function (k) { return '<a href="#/info/' + k + '"' + (k === key ? ' class="on"' : '') + '>' + INFO[k].t + '</a>'; }).join('');
+    return '<div class="info"><nav class="info-nav">' + nav + '</nav><h1>' + INFO[key].t + '</h1>' + INFO[key].h() + '</div>';
+  }
+
   function route() {
     var h = location.hash.replace(/^#\/?/, '');
     var qi = h.indexOf('?'); var path = qi >= 0 ? h.slice(0, qi) : h; var query = qi >= 0 ? h.slice(qi + 1) : '';
@@ -668,6 +733,8 @@
       bindPay();
     } else if (parts[0] === 'pay') {
       tab = 'cart'; app.innerHTML = viewPay(params); bindPay(); title = '付款回報｜TingMi 庭秘';
+    } else if (parts[0] === 'info' && INFO[parts[1]]) {
+      tab = ''; app.innerHTML = viewInfo(parts[1]); title = INFO[parts[1]].t + '｜TingMi 庭秘';
     } else {
       app.innerHTML = viewHome();
     }
@@ -704,7 +771,8 @@
     INV = inv;
     var rs = res.settings || {};
     SETTINGS = { acceptOrders: rs.acceptOrders !== false, cod: !!rs.cod,
-      shipFree: typeof rs.shipFree === 'number' ? rs.shipFree : 2000, shipFee: typeof rs.shipFee === 'number' ? rs.shipFee : 60 };
+      shipFree: typeof rs.shipFree === 'number' ? rs.shipFree : 2000, shipFee: typeof rs.shipFee === 'number' ? rs.shipFee : 60,
+      payDeadlineText: rs.payDeadlineText || '下單隔日中午 12:00 前' };
     ONLINE = true;
   }
   function loadInventory() {
