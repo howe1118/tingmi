@@ -367,7 +367,7 @@
 
       '<div class="pdp-info"><div class="pdp-sku">貨號 #' + esc(p.sku) + '・' + esc(p.category) + '</div>' +
       '<h1 class="pdp-title">' + esc(titleOf(p)) + '</h1>' +
-      '<div class="pdp-price">' + priceHtml(p) + '</div>' +
+      '<div class="pdp-price">' + priceHtml(p) + '<button type="button" class="share-btn" id="shareBtn">分享</button></div>' +
       (p.desc ? '<p class="pdp-desc">' + esc(p.desc) + '</p>' : '') +
       '<div class="preorder-box" id="stockBox"></div>' +
 
@@ -429,7 +429,8 @@
     }
     function statusText(s) {
       if (s.mode === 'stock') return '<b class="st">現貨</b>剩 ' + s.qty + ' 件，' + SHIP_TEXT.stock + '。';
-      if (s.mode === 'soldout') return '<b class="sold">售完</b>這個規格現貨已售完，可以私訊官方 LINE 詢問補貨。';
+      if (s.mode === 'soldout') return '<b class="sold">售完</b>這個規格現貨已售完。' + (SHEET_API ? '<button type="button" class="link" id="rsOpen">補貨時通知我</button>' +
+        '<span class="rs-form" id="rsForm" hidden><input type="email" id="rsEmail" inputmode="email" maxlength="80" placeholder="您的 Email" value="' + esc(MEMBER ? MEMBER.email : '') + '"><button type="button" class="btn primary" id="rsSend">登記</button><small id="rsMsg"></small></span>' : '也可以私訊官方 LINE 詢問補貨。');
       if (s.mode === 'off') return '<b class="sold">未販售</b>這個規格目前沒有販售。';
       return '<b>預購</b>' + SHIP_TEXT.preorder + '。想問現貨請私訊官方 LINE <a href="' + LINE_URL + '" target="_blank" rel="noopener"><u>@tingmi20</u></a>。';
     }
@@ -498,6 +499,26 @@
       openLine('您好，我想' + (s.mode === 'stock' ? '購買' : '預購') + '：\n' + titleOf(p) + ' #' + p.sku + '\n' +
         '顏色：' + v.color + '\n' + (v.size ? '尺寸：' + v.size + '\n' : '') + (v.note ? '備註：' + v.note + '\n' : '') +
         '數量：' + state.qty + '\n售價：' + money(p.price) + '\n麻煩幫我確認，謝謝！');
+    });
+    document.getElementById('stockBox').addEventListener('click', function (e) {
+      if (e.target.id === 'rsOpen') { e.target.hidden = true; document.getElementById('rsForm').hidden = false; document.getElementById('rsEmail').focus(); return; }
+      if (e.target.id !== 'rsSend') return;
+      var v = variant(), email = document.getElementById('rsEmail').value.trim().toLowerCase(), msg = document.getElementById('rsMsg'), btn = e.target;
+      if (!v) return;
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { msg.textContent = '請填寫正確的 Email'; return; }
+      btn.disabled = true; msg.textContent = '登記中…';
+      fetch(SHEET_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'restock', email: email, sku: p.sku, label: v.label }) })
+        .then(function (r) { return r.json(); }).then(function (res) {
+          btn.disabled = false;
+          if (!res.ok) { msg.textContent = res.error || '登記失敗，請再試一次'; return; }
+          document.getElementById('rsForm').innerHTML = '<small>✓ 已登記，' + esc(v.label) + ' 補貨時會寄信到 ' + esc(email) + '</small>';
+        }).catch(function () { btn.disabled = false; msg.textContent = '網路不穩，請再按一次'; });
+    });
+    document.getElementById('shareBtn').addEventListener('click', function () {
+      var url = 'https://tingmi.tw/p/' + encodeURIComponent(p.sku) + '.html' + (REF ? '?by=' + encodeURIComponent(REF.code || '') : '');
+      var data = { title: titleOf(p) + '｜TingMi 庭秘', text: titleOf(p) + ' ' + money(p.price), url: url };
+      if (navigator.share) navigator.share(data).catch(function () { });
+      else copyText(url, '已複製商品連結，可以貼到 LINE 或 IG');
     });
     render();
   }
@@ -783,6 +804,7 @@
       '<label>手機<input name="phone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="12" value="' + esc(p.phone || '') + '" placeholder="09xxxxxxxx"></label>' +
       '<div class="two"><label>常用 7-11 門市（選填）<input name="storeName" maxlength="40" value="' + esc(p.storeName || '') + '" placeholder="例如：一中門市"></label>' +
       '<label>門市店號（選填）<input name="storeId" inputmode="numeric" maxlength="6" value="' + esc(p.storeId || '') + '" placeholder="6 位數字"></label></div>' +
+      '<label>生日（選填）<input name="birthday" inputmode="numeric" maxlength="5" value="' + esc(p.birthday || '') + '" placeholder="月/日，例如 03/25"></label>' +
       '<label class="agree"><input type="checkbox" name="subscribe"' + (p.subscribe ? ' checked' : '') + '> <span>訂閱 TingMi 新品與優惠訊息 <a class="see" href="#/info/member" target="_blank">查看說明</a><small class="sub-note">新品上架、會員優惠會寄到您的 Email，不想收隨時可以在會員頁取消勾選。</small></span></label>';
   }
   var ST_ZH = { '待付款': '待付款', '待核帳': '待核帳', '已付款': '已付款', '已出貨': '已出貨', '已取消': '已取消' };
@@ -790,6 +812,7 @@
     if (!SHEET_API) return '<section class="section"><h1>會員</h1><p class="cart-note">' + offlineMsg() + '</p></section>';
     if (!MEMBER) {
       return '<section class="section member"><h1>會員登入／註冊</h1>' +
+        (SETTINGS.welcomeOff ? '<div class="m-gift">🎁 加入會員送 <b>NT$' + SETTINGS.welcomeOff + '</b> 優惠碼' + (SETTINGS.welcomeMin ? '（滿 NT$' + SETTINGS.welcomeMin + ' 可用）' : '') + (SETTINGS.bdayOff ? '，生日當月再送 <b>NT$' + SETTINGS.bdayOff + '</b> 生日禮' : '') + '</div>' : '') +
         '<p class="cart-note">輸入 Email，我們會寄 6 位數驗證碼給您，不用記密碼。第一次登入會順便完成註冊。</p>' +
         '<form class="checkout" id="mLogin" novalidate>' +
         '<label>Email<input name="email" type="email" inputmode="email" autocomplete="email" maxlength="80" placeholder="you@gmail.com"></label>' +
@@ -804,7 +827,7 @@
     }
     return '<section class="section member"><div class="section-head"><h1>' + esc(MEMBER.name || '會員') + ' 您好</h1><button type="button" class="link" id="mOut">登出</button></div>' +
       '<p class="cart-note">' + esc(MEMBER.email) + '</p>' +
-      '<h2>我的訂單</h2><div id="mOrders"><p class="cart-note">載入中…</p></div>' +
+      '<div id="mCoupons"></div><h2>我的訂單</h2><div id="mOrders"><p class="cart-note">載入中…</p></div>' +
       '<h2>會員資料</h2><form class="checkout" id="mProfile" novalidate>' + profileFields(MEMBER) +
       '<button type="submit" class="btn ghost block">儲存</button><p class="form-err" id="mErr" role="alert"></p></form>' +
       '<p class="cart-note">結帳時會自動帶入這些資料。</p></section>';
@@ -837,7 +860,7 @@
           if (!f.name.value.trim()) return show('請填寫姓名');
           if (!/^09\d{8}$/.test(f.phone.value.replace(/[\s-]/g, ''))) return show('手機號碼請填 09 開頭共 10 碼');
           if (!f.agree.checked) return show('請先勾選同意服務條款與隱私政策');
-          body.profile = { name: f.name.value.trim(), phone: f.phone.value.replace(/[\s-]/g, ''), storeName: f.storeName.value.trim(), storeId: f.storeId.value.trim(), subscribe: f.subscribe.checked, agree: true };
+          body.profile = { name: f.name.value.trim(), phone: f.phone.value.replace(/[\s-]/g, ''), storeName: f.storeName.value.trim(), storeId: f.storeId.value.trim(), birthday: f.birthday.value.trim(), subscribe: f.subscribe.checked, agree: true };
         }
         var btn = document.getElementById('mLoginBtn'); btn.disabled = true; btn.textContent = '登入中…'; show('');
         memberApi(body).then(function (res) {
@@ -852,10 +875,11 @@
     var pf = document.getElementById('mProfile');
     pf.addEventListener('submit', function (e) {
       e.preventDefault();
-      var f = pf.elements, p = { name: f.name.value.trim(), phone: f.phone.value.replace(/[\s-]/g, ''), storeName: f.storeName.value.trim(), storeId: f.storeId.value.trim(), subscribe: f.subscribe.checked };
+      var f = pf.elements, p = { name: f.name.value.trim(), phone: f.phone.value.replace(/[\s-]/g, ''), storeName: f.storeName.value.trim(), storeId: f.storeId.value.trim(), birthday: f.birthday.value.trim(), subscribe: f.subscribe.checked };
       if (!p.name) return show('請填寫姓名');
       if (!/^09\d{8}$/.test(p.phone)) return show('手機號碼請填 09 開頭共 10 碼');
       if (p.storeId && !/^\d{6}$/.test(p.storeId)) return show('7-11 門市店號是 6 位數字');
+      if (p.birthday && !/^\d{1,2}[\/-]\d{1,2}$/.test(p.birthday)) return show('生日請填月/日，例如 03/25');
       show(''); var sBtn = pf.querySelector('button[type=submit]'); sBtn.disabled = true; sBtn.textContent = '儲存中…';
       memberApi({ action: 'member_save', token: MEMBER.token, profile: p }).then(function (res) {
         sBtn.disabled = false;
@@ -867,6 +891,12 @@
     memberApi({ action: 'member_me', token: MEMBER.token }).then(function (res) {
       var box = document.getElementById('mOrders'); if (!box) return;
       if (!res.ok) { if (/過期/.test(res.error || '')) { setMember(null); route(); } else box.innerHTML = '<p class="cart-note">' + esc(res.error || '') + '</p>'; return; }
+      var cs = res.member.coupons || [], cb = document.getElementById('mCoupons');
+      if (cb && cs.length) cb.innerHTML = '<h2>我的優惠碼</h2><ul class="m-orders">' + cs.map(function (c) {
+        return '<li><div class="mo-head"><b>' + esc(c.code) + '</b><span class="st-chip">' + esc(c.status) + '</span></div><small>' + esc(c.label) + '｜折抵 ' + money(c.off) + (c.min ? '，滿 ' + money(c.min) + ' 可用' : '') + (c.until ? '｜' + esc(c.until) + ' 前有效' : '') + '</small>' +
+          (c.status === '可使用' ? '<button type="button" class="link" data-copy="' + esc(c.code) + '">複製優惠碼</button>' : '') + '</li>';
+      }).join('') + '</ul>';
+      if (cb) cb.addEventListener('click', function (e) { var b = e.target.closest('[data-copy]'); if (b) copyText(b.dataset.copy, '已複製 ' + b.dataset.copy); });
       var os = res.member.orders || [];
       box.innerHTML = os.length ? '<ul class="m-orders">' + os.map(function (o) {
         return '<li><div class="mo-head"><b>' + esc(o.id) + '</b><span class="st-chip">' + esc(ST_ZH[o.status] || o.status) + '</span></div>' +
@@ -1051,7 +1081,7 @@
     var rs = res.settings || {};
     SETTINGS = { acceptOrders: rs.acceptOrders !== false, cod: !!rs.cod,
       shipFree: typeof rs.shipFree === 'number' ? rs.shipFree : 2000, shipFee: typeof rs.shipFee === 'number' ? rs.shipFee : 60,
-      payDeadlineText: rs.payDeadlineText || '下單後 24 小時內' };
+      payDeadlineText: rs.payDeadlineText || '下單後 24 小時內', welcomeOff: rs.welcomeOff || 0, welcomeMin: rs.welcomeMin || 0, bdayOff: rs.bdayOff || 0 };
     PROMOS = Array.isArray(res.promos) ? res.promos : [];
     demoApplied = false;
     ONLINE = true;

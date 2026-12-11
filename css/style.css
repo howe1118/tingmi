@@ -453,3 +453,12 @@ a.channel:active { background: #fff; }
 .m-orders .link { color: var(--rose); font-size: 13px; }
 .checkout label.agree a.see { color: var(--rose); text-decoration: underline; text-underline-offset: 2px; font-weight: 600; white-space: nowrap; }
 .checkout label.agree .sub-note { display: block; color: #8a7d78; font-size: 12px; margin-top: 2px; }
+.pdp-price { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.share-btn { margin-left: auto; background: none; border: 1px solid var(--line); border-radius: 999px; padding: 4px 14px; font-size: 13px; color: inherit; cursor: pointer; }
+.preorder-box button.link { background: none; border: 0; padding: 0; margin-left: 6px; color: var(--rose); text-decoration: underline; font-weight: 600; cursor: pointer; font-size: inherit; }
+.rs-form { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; width: 100%; align-items: center; }
+.rs-form input { flex: 1 1 180px; min-width: 0; font-size: 16px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.rs-form .btn { padding: 9px 16px; }
+.rs-form small { flex-basis: 100%; color: #7a6d68; }
+.m-gift { background: #fbeef0; border: 1px solid #f0d3d9; color: #7d3445; border-radius: 12px; padding: 10px 14px; margin: 6px 0 10px; font-size: 14px; }
+.member button.link { background: none; border: 0; padding: 0; color: var(--rose); text-decoration: underline; font-size: 13px; cursor: pointer; justify-self: start; }
