@@ -798,13 +798,20 @@
     return fetch(SHEET_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) })
       .then(function (r) { return r.json(); });
   }
+  // 生日：接受 0804、804、8/4、08-04、8.4，統一成 08/04；格式不對回傳 null
+  function normBday(s) {
+    s = String(s || '').trim().replace(/[-.／\s]/g, '/'); if (!s) return '';
+    var m = /^\d{3,4}$/.test(s) ? [0, s.slice(0, s.length - 2), s.slice(-2)] : s.match(/^(\d{1,2})\/(\d{1,2})$/);
+    if (!m || +m[1] < 1 || +m[1] > 12 || +m[2] < 1 || +m[2] > 31) return null;
+    return ('0' + +m[1]).slice(-2) + '/' + ('0' + +m[2]).slice(-2);
+  }
   function profileFields(p) {
     p = p || {};
     return '<label>姓名<input name="name" autocomplete="name" maxlength="30" value="' + esc(p.name || '') + '" placeholder="取貨時要核對"></label>' +
       '<label>手機<input name="phone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="12" value="' + esc(p.phone || '') + '" placeholder="09xxxxxxxx"></label>' +
       '<div class="two"><label>常用 7-11 門市（選填）<input name="storeName" maxlength="40" value="' + esc(p.storeName || '') + '" placeholder="例如：一中門市"></label>' +
       '<label>門市店號（選填）<input name="storeId" inputmode="numeric" maxlength="6" value="' + esc(p.storeId || '') + '" placeholder="6 位數字"></label></div>' +
-      '<label>生日（選填）<input name="birthday" inputmode="numeric" maxlength="5" value="' + esc(p.birthday || '') + '" placeholder="月/日，例如 03/25"></label>' +
+      '<label>生日（選填）<input name="birthday" inputmode="numeric" maxlength="5" value="' + esc(p.birthday || '') + '" placeholder="直接打 4 個數字，例如 0325 是 3 月 25 日"></label>' +
       '<label class="agree"><input type="checkbox" name="subscribe"' + (p.subscribe ? ' checked' : '') + '> <span>訂閱 TingMi 新品與優惠訊息 <a class="see" href="#/info/member" target="_blank">查看說明</a><small class="sub-note">新品上架、會員優惠會寄到您的 Email，不想收隨時可以在會員頁取消勾選。</small></span></label>';
   }
   var ST_ZH = { '待付款': '待付款', '待核帳': '待核帳', '已付款': '已付款', '已出貨': '已出貨', '已取消': '已取消' };
@@ -833,6 +840,7 @@
       '<p class="cart-note">結帳時會自動帶入這些資料。</p></section>';
   }
   function bindMember() {
+    [].forEach.call(document.querySelectorAll('input[name=birthday]'), function (el) { el.addEventListener('blur', function () { var v = normBday(el.value); if (v) el.value = v; }); });
     var err = document.getElementById('mErr');
     function show(m) { if (err) err.textContent = m || ''; }
     var lf = document.getElementById('mLogin');
@@ -860,7 +868,8 @@
           if (!f.name.value.trim()) return show('請填寫姓名');
           if (!/^09\d{8}$/.test(f.phone.value.replace(/[\s-]/g, ''))) return show('手機號碼請填 09 開頭共 10 碼');
           if (!f.agree.checked) return show('請先勾選同意服務條款與隱私政策');
-          body.profile = { name: f.name.value.trim(), phone: f.phone.value.replace(/[\s-]/g, ''), storeName: f.storeName.value.trim(), storeId: f.storeId.value.trim(), birthday: f.birthday.value.trim(), subscribe: f.subscribe.checked, agree: true };
+          body.profile = { name: f.name.value.trim(), phone: f.phone.value.replace(/[\s-]/g, ''), storeName: f.storeName.value.trim(), storeId: f.storeId.value.trim(), birthday: normBday(f.birthday.value), subscribe: f.subscribe.checked, agree: true };
+          if (body.profile.birthday === null) return show('生日請打 4 個數字，例如 0325 是 3 月 25 日');
         }
         var btn = document.getElementById('mLoginBtn'); btn.disabled = true; btn.textContent = '登入中…'; show('');
         memberApi(body).then(function (res) {
@@ -875,11 +884,11 @@
     var pf = document.getElementById('mProfile');
     pf.addEventListener('submit', function (e) {
       e.preventDefault();
-      var f = pf.elements, p = { name: f.name.value.trim(), phone: f.phone.value.replace(/[\s-]/g, ''), storeName: f.storeName.value.trim(), storeId: f.storeId.value.trim(), birthday: f.birthday.value.trim(), subscribe: f.subscribe.checked };
+      var f = pf.elements, p = { name: f.name.value.trim(), phone: f.phone.value.replace(/[\s-]/g, ''), storeName: f.storeName.value.trim(), storeId: f.storeId.value.trim(), birthday: normBday(f.birthday.value), subscribe: f.subscribe.checked };
       if (!p.name) return show('請填寫姓名');
       if (!/^09\d{8}$/.test(p.phone)) return show('手機號碼請填 09 開頭共 10 碼');
       if (p.storeId && !/^\d{6}$/.test(p.storeId)) return show('7-11 門市店號是 6 位數字');
-      if (p.birthday && !/^\d{1,2}[\/-]\d{1,2}$/.test(p.birthday)) return show('生日請填月/日，例如 03/25');
+      if (p.birthday === null) return show('生日請打 4 個數字，例如 0325 是 3 月 25 日');
       show(''); var sBtn = pf.querySelector('button[type=submit]'); sBtn.disabled = true; sBtn.textContent = '儲存中…';
       memberApi({ action: 'member_save', token: MEMBER.token, profile: p }).then(function (res) {
         sBtn.disabled = false;
