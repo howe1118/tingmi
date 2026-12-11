@@ -811,7 +811,8 @@
       '<label>手機<input name="phone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="12" value="' + esc(p.phone || '') + '" placeholder="09xxxxxxxx"></label>' +
       '<div class="two"><label>常用 7-11 門市（選填）<input name="storeName" maxlength="40" value="' + esc(p.storeName || '') + '" placeholder="例如：一中門市"></label>' +
       '<label>門市店號（選填）<input name="storeId" inputmode="numeric" maxlength="6" value="' + esc(p.storeId || '') + '" placeholder="6 位數字"></label></div>' +
-      '<label>生日（選填）<input name="birthday" inputmode="numeric" maxlength="5" value="' + esc(p.birthday || '') + '" placeholder="直接打 4 個數字，例如 0325 是 3 月 25 日"></label>' +
+      (p.birthday ? '<label>生日<input name="birthday" value="' + esc(p.birthday) + '" readonly class="locked"><small class="sub-note">生日填寫後無法自行修改，需要更正請私訊官方 LINE @tingmi20</small></label>'
+        : '<label>生日（選填）<input name="birthday" inputmode="numeric" maxlength="5" value="" placeholder="直接打 4 個數字，例如 0325 是 3 月 25 日"><small class="sub-note">生日填寫後無法自行修改，請確認正確</small></label>') +
       '<label class="agree"><input type="checkbox" name="subscribe"' + (p.subscribe ? ' checked' : '') + '> <span>訂閱 TingMi 新品與優惠訊息 <a class="see" href="#/info/member" target="_blank">查看說明</a><small class="sub-note">新品上架、會員優惠會寄到您的 Email，不想收隨時可以在會員頁取消勾選。</small></span></label>';
   }
   var ST_ZH = { '待付款': '待付款', '待核帳': '待核帳', '已付款': '已付款', '已出貨': '已出貨', '已取消': '已取消' };

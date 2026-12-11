@@ -462,3 +462,5 @@ a.channel:active { background: #fff; }
 .rs-form small { flex-basis: 100%; color: #7a6d68; }
 .m-gift { background: #fbeef0; border: 1px solid #f0d3d9; color: #7d3445; border-radius: 12px; padding: 10px 14px; margin: 6px 0 10px; font-size: 14px; }
 .member button.link { background: none; border: 0; padding: 0; color: var(--rose); text-decoration: underline; font-size: 13px; cursor: pointer; justify-self: start; }
+.checkout input.locked { background: #f3eeea; color: #8a7d78; }
+.checkout label .sub-note { display: block; color: #8a7d78; font-size: 12px; font-weight: 400; margin-top: 4px; }
