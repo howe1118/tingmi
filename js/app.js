@@ -769,6 +769,7 @@
   try { MEMBER = JSON.parse(localStorage.getItem('tingmi_member') || 'null'); if (MEMBER && !(MEMBER.exp > Date.now())) MEMBER = null; } catch (e) { }
   function setMember(m) {
     if (m) { m.exp = MEMBER && MEMBER.token === m.token ? MEMBER.exp : Date.now() + 29 * 864e5; delete m.orders; }
+    if (m && /^9\d{8}$/.test(m.phone || '')) m.phone = '0' + m.phone; // 試算表可能吃掉開頭 0
     MEMBER = m;
     try { if (m) localStorage.setItem('tingmi_member', JSON.stringify(m)); else localStorage.removeItem('tingmi_member'); } catch (e) { }
   }
@@ -855,11 +856,13 @@
       if (!p.name) return show('請填寫姓名');
       if (!/^09\d{8}$/.test(p.phone)) return show('手機號碼請填 09 開頭共 10 碼');
       if (p.storeId && !/^\d{6}$/.test(p.storeId)) return show('7-11 門市店號是 6 位數字');
-      show('儲存中…');
+      show(''); var sBtn = pf.querySelector('button[type=submit]'); sBtn.disabled = true; sBtn.textContent = '儲存中…';
       memberApi({ action: 'member_save', token: MEMBER.token, profile: p }).then(function (res) {
-        if (!res.ok) return show(res.error);
-        res.member.token = MEMBER.token; setMember(res.member); show('已儲存');
-      }).catch(function () { show('網路不穩，請再按一次'); });
+        sBtn.disabled = false;
+        if (!res.ok) { sBtn.textContent = '儲存'; return show(res.error); }
+        res.member.token = MEMBER.token; setMember(res.member); sBtn.textContent = '✓ 已儲存';
+        toast('會員資料已儲存'); setTimeout(function () { sBtn.textContent = '儲存'; }, 2500);
+      }).catch(function () { sBtn.disabled = false; sBtn.textContent = '儲存'; show('網路不穩，請再按一次'); });
     });
     memberApi({ action: 'member_me', token: MEMBER.token }).then(function (res) {
       var box = document.getElementById('mOrders'); if (!box) return;
