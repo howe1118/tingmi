@@ -176,6 +176,29 @@
       if (!REF) { var s = JSON.parse(localStorage.getItem('tingmi_ref') || 'null'); if (s && now - s.t < 7 * 864e5 && STAFF[s.code]) REF = s; }
     } catch (e) { }
   })();
+  // 造訪紀錄：打開網站時記一筆到後台「造訪紀錄」分頁；同一支手機 30 分鐘內只記一次
+  (function () {
+    try {
+      if (!CFG.sheetApi || DEMO || /^(localhost|127\.)/.test(location.hostname)) return;
+      var now = Date.now(), last = Number(localStorage.getItem('tingmi_visit_t') || 0);
+      var fromLink = /[?&]by=/.test(location.search);
+      if (now - last < 30 * 60000 && !fromLink) return;
+      localStorage.setItem('tingmi_visit_t', String(now));
+      var vid = localStorage.getItem('tingmi_vid');
+      if (!vid) { vid = Math.random().toString(36).slice(2, 10); localStorage.setItem('tingmi_vid', vid); }
+      var host = ''; try { host = document.referrer ? new URL(document.referrer).hostname.replace(/^www\./, '') : ''; } catch (e) { }
+      if (host === location.hostname) host = '';
+      var from = /instagram/.test(host) || /Instagram/.test(navigator.userAgent) ? 'Instagram' : /facebook|fb\./.test(host) || /FBAN|FBAV/.test(navigator.userAgent) ? 'Facebook' :
+        /line/.test(host) || /\bLine\//.test(navigator.userAgent) ? 'LINE' : /tiktok/.test(host) ? 'TikTok' : /google/.test(host) ? 'Google 搜尋' : host;
+      var page = (location.hash || '#/').replace(/^#\/?/, '') || '首頁';
+      var m = page.match(/^p\/(.+)/); if (m) page = '商品 #' + decodeURIComponent(m[1]);
+      var send = function () {
+        fetch(CFG.sheetApi, { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'visit', ref: REF ? REF.name : '', from: from, page: page, mobile: /Mobi|Android|iPhone/i.test(navigator.userAgent), vid: vid }) }).catch(function () { });
+      };
+      setTimeout(send, 1500); // 等頁面先顯示，不拖慢開啟速度
+    } catch (e) { }
+  })();
   function viewStaff(code) {
     var name = STAFF[code];
     if (!name) return viewHome();
