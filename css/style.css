@@ -451,3 +451,5 @@ a.channel:active { background: #fff; }
 .m-orders .mo-head { display: flex; justify-content: space-between; align-items: center; }
 .m-orders small { color: #7a6d68; font-size: 12.5px; line-height: 1.6; }
 .m-orders .link { color: var(--rose); font-size: 13px; }
+.checkout label.agree a.see { color: var(--rose); text-decoration: underline; text-underline-offset: 2px; font-weight: 600; white-space: nowrap; }
+.checkout label.agree .sub-note { display: block; color: #8a7d78; font-size: 12px; margin-top: 2px; }

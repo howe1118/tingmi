@@ -782,7 +782,7 @@
       '<label>手機<input name="phone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="12" value="' + esc(p.phone || '') + '" placeholder="09xxxxxxxx"></label>' +
       '<div class="two"><label>常用 7-11 門市（選填）<input name="storeName" maxlength="40" value="' + esc(p.storeName || '') + '" placeholder="例如：一中門市"></label>' +
       '<label>門市店號（選填）<input name="storeId" inputmode="numeric" maxlength="6" value="' + esc(p.storeId || '') + '" placeholder="6 位數字"></label></div>' +
-      '<label class="agree"><input type="checkbox" name="subscribe"' + (p.subscribe ? ' checked' : '') + '> 訂閱 TingMi 新品與優惠訊息</label>';
+      '<label class="agree"><input type="checkbox" name="subscribe"' + (p.subscribe ? ' checked' : '') + '> <span>訂閱 TingMi 新品與優惠訊息 <a class="see" href="#/info/member" target="_blank">查看說明</a><small class="sub-note">新品上架、會員優惠會寄到您的 Email，不想收隨時可以在會員頁取消勾選。</small></span></label>';
   }
   var ST_ZH = { '待付款': '待付款', '待核帳': '待核帳', '已付款': '已付款', '已出貨': '已出貨', '已取消': '已取消' };
   function viewMember() {
@@ -797,7 +797,7 @@
         '<label>驗證碼<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="信裡的 6 位數字"></label>' +
         '<p class="cart-note" id="mHint"></p>' +
         '<div id="mNew" hidden><h3>第一次登入，請填會員資料</h3>' + profileFields() +
-        '<label class="agree"><input type="checkbox" name="agree"> 我同意 <a href="#/info/shopping" target="_blank">服務條款</a> 與 <a href="#/info/privacy" target="_blank">隱私政策</a></label></div>' +
+        '<label class="agree"><input type="checkbox" name="agree"> <span>我同意 <a class="see" href="#/info/member" target="_blank">會員服務條款</a> 與 <a class="see" href="#/info/privacy" target="_blank">隱私政策</a></span></label></div>' +
         '<button type="submit" class="btn primary block" id="mLoginBtn">登入</button></div>' +
         '<p class="form-err" id="mErr" role="alert"></p></form></section>';
     }
@@ -937,11 +937,19 @@
         '<h2>退貨與退款</h2><p>退貨寄回運費由客人負擔。店家收到退貨並確認商品狀況後，<b>7 個工作天內</b>退款到您提供的帳戶。</p>' +
         '<h2>瑕疵或寄錯</h2><p>收到商品請先檢查，若有瑕疵或寄錯，請在 7 天內拍照私訊官方 LINE。<b>運費由店家負擔</b>，可換貨或全額退款。</p>';
     } },
+    member: { t: '會員條款', h: function () {
+      return '<h2>加入會員</h2><p>用 Email 收驗證碼即可註冊與登入，不需要密碼。加入會員免費，同一支手機登入後會記住 30 天。</p>' +
+        '<h2>會員可以做什麼</h2><p>結帳時自動帶入姓名、手機、Email 與常用門市；在「會員」頁查看用同一個 Email 下單的歷史訂單與狀態。</p>' +
+        '<h2>新品與優惠訊息</h2><p>勾選訂閱後，我們會不定期把新品上架、會員優惠寄到您的 Email。不想收時，在會員頁取消勾選並按儲存即可。沒勾選不會寄送行銷信，但訂單與出貨通知仍會寄出。</p>' +
+        '<h2>會員資料</h2><p>請填寫真實姓名與手機，取貨時需核對。資料可隨時在會員頁修改，使用方式請見<a href="#/info/privacy"><u>隱私政策</u></a>。</p>' +
+        '<h2>停用會員</h2><p>想刪除會員資料，請私訊官方 LINE @tingmi20，我們會在 7 天內處理。</p>' +
+        '<h2>其他</h2><p>購物、退換貨規則與一般顧客相同，請見<a href="#/info/shopping"><u>購物須知</u></a>。TingMi 庭秘保留修改本條款的權利，修改後會公告在本頁。</p>';
+    } },
     privacy: { t: '隱私政策', h: function () {
-      return '<h2>我們收集的資料</h2><p>姓名、手機、7-11 門市、Email 與備註。</p>' +
-        '<h2>用途</h2><p>只用於處理訂單、出貨、付款核對與客服聯繫，不會提供給與訂單無關的第三方。寄件時，姓名與手機會提供給物流（7-11）用於取貨核對。</p>' +
+      return '<h2>我們收集的資料</h2><p>姓名、手機、7-11 門市、Email 與備註。加入會員時另外記錄是否訂閱新品與優惠訊息。</p>' +
+        '<h2>用途</h2><p>只用於處理訂單、出貨、付款核對、客服聯繫，以及寄送您同意訂閱的新品與優惠訊息，不會提供給與訂單無關的第三方。寄件時，姓名與手機會提供給物流（7-11）用於取貨核對。</p>' +
         '<h2>資料存放</h2><p>訂單資料存放在店家的 Google 帳號，只有店家可以查看。顧客只能用「訂單編號＋下單手機」回報付款，無法查看其他人的訂單。</p>' +
-        '<h2>保存期限與刪除</h2><p>訂單資料依會計法規作為交易憑證，保存至訂單完成後 <b>5 年</b>，期滿刪除。</p>' +
+        '<h2>保存期限與刪除</h2><p>訂單資料依會計法規作為交易憑證，保存至訂單完成後 <b>5 年</b>，期滿刪除。會員資料保存到您要求刪除為止。</p>' +
         '<h2>查詢或刪除您的資料</h2><p>請私訊官方 LINE @tingmi20。</p>';
     } }
   };
