@@ -616,6 +616,7 @@
       }).catch(function () { cBtn.disabled = false; msg.textContent = '網路不穩，請再按一次'; });
     });
     var form = document.getElementById('checkout');
+    if (MEMBER) ['name', 'phone', 'email', 'storeName', 'storeId'].forEach(function (k) { var el = form.elements[k]; if (el && !el.value && MEMBER[k]) el.value = MEMBER[k]; });
     form.addEventListener('submit', function (e) {
       e.preventDefault();
       var f = form.elements, err = document.getElementById('formErr');
@@ -763,6 +764,114 @@
       });
     });
   }
+  // ---------- 會員（Email 驗證碼登入，不設密碼） ----------
+  var MEMBER = null;
+  try { MEMBER = JSON.parse(localStorage.getItem('tingmi_member') || 'null'); if (MEMBER && !(MEMBER.exp > Date.now())) MEMBER = null; } catch (e) { }
+  function setMember(m) {
+    if (m) { m.exp = MEMBER && MEMBER.token === m.token ? MEMBER.exp : Date.now() + 29 * 864e5; delete m.orders; }
+    MEMBER = m;
+    try { if (m) localStorage.setItem('tingmi_member', JSON.stringify(m)); else localStorage.removeItem('tingmi_member'); } catch (e) { }
+  }
+  function memberApi(body) {
+    return fetch(SHEET_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json(); });
+  }
+  function profileFields(p) {
+    p = p || {};
+    return '<label>姓名<input name="name" autocomplete="name" maxlength="30" value="' + esc(p.name || '') + '" placeholder="取貨時要核對"></label>' +
+      '<label>手機<input name="phone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="12" value="' + esc(p.phone || '') + '" placeholder="09xxxxxxxx"></label>' +
+      '<div class="two"><label>常用 7-11 門市（選填）<input name="storeName" maxlength="40" value="' + esc(p.storeName || '') + '" placeholder="例如：一中門市"></label>' +
+      '<label>門市店號（選填）<input name="storeId" inputmode="numeric" maxlength="6" value="' + esc(p.storeId || '') + '" placeholder="6 位數字"></label></div>' +
+      '<label class="agree"><input type="checkbox" name="subscribe"' + (p.subscribe ? ' checked' : '') + '> 訂閱 TingMi 新品與優惠訊息</label>';
+  }
+  var ST_ZH = { '待付款': '待付款', '待核帳': '待核帳', '已付款': '已付款', '已出貨': '已出貨', '已取消': '已取消' };
+  function viewMember() {
+    if (!SHEET_API) return '<section class="section"><h1>會員</h1><p class="cart-note">' + offlineMsg() + '</p></section>';
+    if (!MEMBER) {
+      return '<section class="section member"><h1>會員登入／註冊</h1>' +
+        '<p class="cart-note">輸入 Email，我們會寄 6 位數驗證碼給您，不用記密碼。第一次登入會順便完成註冊。</p>' +
+        '<form class="checkout" id="mLogin" novalidate>' +
+        '<label>Email<input name="email" type="email" inputmode="email" autocomplete="email" maxlength="80" placeholder="you@gmail.com"></label>' +
+        '<button type="button" class="btn primary block" id="mSend">寄驗證碼</button>' +
+        '<div id="mStep2" hidden>' +
+        '<label>驗證碼<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="信裡的 6 位數字"></label>' +
+        '<p class="cart-note" id="mHint"></p>' +
+        '<div id="mNew" hidden><h3>第一次登入，請填會員資料</h3>' + profileFields() +
+        '<label class="agree"><input type="checkbox" name="agree"> 我同意 <a href="#/info/shopping" target="_blank">服務條款</a> 與 <a href="#/info/privacy" target="_blank">隱私政策</a></label></div>' +
+        '<button type="submit" class="btn primary block" id="mLoginBtn">登入</button></div>' +
+        '<p class="form-err" id="mErr" role="alert"></p></form></section>';
+    }
+    return '<section class="section member"><div class="section-head"><h1>' + esc(MEMBER.name || '會員') + ' 您好</h1><button type="button" class="link" id="mOut">登出</button></div>' +
+      '<p class="cart-note">' + esc(MEMBER.email) + '</p>' +
+      '<h2>我的訂單</h2><div id="mOrders"><p class="cart-note">載入中…</p></div>' +
+      '<h2>會員資料</h2><form class="checkout" id="mProfile" novalidate>' + profileFields(MEMBER) +
+      '<button type="submit" class="btn ghost block">儲存</button><p class="form-err" id="mErr" role="alert"></p></form>' +
+      '<p class="cart-note">結帳時會自動帶入這些資料。</p></section>';
+  }
+  function bindMember() {
+    var err = document.getElementById('mErr');
+    function show(m) { if (err) err.textContent = m || ''; }
+    var lf = document.getElementById('mLogin');
+    if (lf) {
+      var f = lf.elements, exists = false;
+      document.getElementById('mSend').addEventListener('click', function () {
+        var email = f.email.value.trim().toLowerCase();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return show('請填寫正確的 Email');
+        var btn = this; btn.disabled = true; btn.textContent = '寄送中…'; show('');
+        memberApi({ action: 'member_code', email: email }).then(function (res) {
+          btn.disabled = false; btn.textContent = '重寄驗證碼';
+          if (!res.ok) return show(res.error);
+          exists = res.member.exists;
+          document.getElementById('mStep2').hidden = false;
+          document.getElementById('mNew').hidden = exists;
+          document.getElementById('mHint').textContent = '驗證碼已寄到 ' + email + '，10 分鐘內有效。沒收到請看一下垃圾郵件匣。';
+          f.code.focus();
+        }).catch(function () { btn.disabled = false; btn.textContent = '寄驗證碼'; show('網路不穩，請再按一次'); });
+      });
+      lf.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var code = f.code.value.trim(), body = { action: 'member_login', email: f.email.value.trim().toLowerCase(), code: code };
+        if (!/^\d{6}$/.test(code)) return show('請填 6 位數驗證碼');
+        if (!exists) {
+          if (!f.name.value.trim()) return show('請填寫姓名');
+          if (!/^09\d{8}$/.test(f.phone.value.replace(/[\s-]/g, ''))) return show('手機號碼請填 09 開頭共 10 碼');
+          if (!f.agree.checked) return show('請先勾選同意服務條款與隱私政策');
+          body.profile = { name: f.name.value.trim(), phone: f.phone.value.replace(/[\s-]/g, ''), storeName: f.storeName.value.trim(), storeId: f.storeId.value.trim(), subscribe: f.subscribe.checked, agree: true };
+        }
+        var btn = document.getElementById('mLoginBtn'); btn.disabled = true; btn.textContent = '登入中…'; show('');
+        memberApi(body).then(function (res) {
+          btn.disabled = false; btn.textContent = '登入';
+          if (!res.ok) return show(res.error);
+          setMember(res.member); route();
+        }).catch(function () { btn.disabled = false; btn.textContent = '登入'; show('網路不穩，請再按一次'); });
+      });
+      return;
+    }
+    document.getElementById('mOut').addEventListener('click', function () { setMember(null); route(); });
+    var pf = document.getElementById('mProfile');
+    pf.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var f = pf.elements, p = { name: f.name.value.trim(), phone: f.phone.value.replace(/[\s-]/g, ''), storeName: f.storeName.value.trim(), storeId: f.storeId.value.trim(), subscribe: f.subscribe.checked };
+      if (!p.name) return show('請填寫姓名');
+      if (!/^09\d{8}$/.test(p.phone)) return show('手機號碼請填 09 開頭共 10 碼');
+      if (p.storeId && !/^\d{6}$/.test(p.storeId)) return show('7-11 門市店號是 6 位數字');
+      show('儲存中…');
+      memberApi({ action: 'member_save', token: MEMBER.token, profile: p }).then(function (res) {
+        if (!res.ok) return show(res.error);
+        res.member.token = MEMBER.token; setMember(res.member); show('已儲存');
+      }).catch(function () { show('網路不穩，請再按一次'); });
+    });
+    memberApi({ action: 'member_me', token: MEMBER.token }).then(function (res) {
+      var box = document.getElementById('mOrders'); if (!box) return;
+      if (!res.ok) { if (/過期/.test(res.error || '')) { setMember(null); route(); } else box.innerHTML = '<p class="cart-note">' + esc(res.error || '') + '</p>'; return; }
+      var os = res.member.orders || [];
+      box.innerHTML = os.length ? '<ul class="m-orders">' + os.map(function (o) {
+        return '<li><div class="mo-head"><b>' + esc(o.id) + '</b><span class="st-chip">' + esc(ST_ZH[o.status] || o.status) + '</span></div>' +
+          '<small>' + esc(o.date) + '｜應付 ' + money(o.total) + '</small><small>' + o.items.map(esc).join('<br>') + '</small>' +
+          (o.status === '待付款' ? '<a class="link" href="#/pay?id=' + encodeURIComponent(o.id) + '">去付款回報</a>' : '') + '</li>';
+      }).join('') + '</ul>' : '<p class="cart-note">還沒有訂單。用這個 Email 下單後，訂單會出現在這裡。</p>';
+    }).catch(function () { var box = document.getElementById('mOrders'); if (box) box.innerHTML = '<p class="cart-note">網路不穩，請重新整理</p>'; });
+  }
   function viewPay(params) {
     var o = null; try { o = JSON.parse(sessionStorage.getItem('tingmi_last_order') || 'null'); } catch (e) { }
     var id = params.id || (o && o.id) || '', phone = (o && o.id === id && o.phone) || '';
@@ -886,6 +995,8 @@
       var dl = document.getElementById('doneLine');
       if (dl) dl.addEventListener('click', function () { openLine(document.getElementById('doneText').textContent); });
       bindPay();
+    } else if (parts[0] === 'member') {
+      tab = 'member'; app.innerHTML = viewMember(); bindMember(); title = '會員｜TingMi 庭秘';
     } else if (parts[0] === 'pay') {
       tab = 'cart'; app.innerHTML = viewPay(params); bindPay(); title = '付款回報｜TingMi 庭秘';
     } else if (parts[0] === 'info' && INFO[parts[1]]) {

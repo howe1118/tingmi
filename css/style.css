@@ -439,3 +439,15 @@ a.channel:active { background: #fff; }
 .coupon .link { background: none; border: 0; color: var(--rose); text-decoration: underline; cursor: pointer; font-size: 13px; }
 .coupon-msg { flex-basis: 100%; font-size: 12.5px; color: #b4535a; min-height: 0; }
 .demo-bar { background: #fff4d6; color: #7a5a00; font-size: 12.5px; text-align: center; padding: 6px 12px; }
+
+/* 會員 */
+.member h1 { font-size: 22px; }
+.member h2 { font-size: 17px; margin: 22px 0 8px; }
+.member h3 { font-size: 15px; margin: 14px 0 6px; }
+.member .section-head button.link { background: none; border: 0; color: var(--rose); text-decoration: underline; cursor: pointer; }
+.member .checkout { padding: 0; background: none; box-shadow: none; }
+.m-orders { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.m-orders li { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: grid; gap: 4px; }
+.m-orders .mo-head { display: flex; justify-content: space-between; align-items: center; }
+.m-orders small { color: #7a6d68; font-size: 12.5px; line-height: 1.6; }
+.m-orders .link { color: var(--rose); font-size: 13px; }
