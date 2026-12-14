@@ -15,7 +15,7 @@
   // 運費：滿門檻免運，否則收運費（門檻與運費在試算表「設定」分頁改）
   // 優惠期間：原價劃掉，顯示優惠價
   function priceHtml(p) {
-    return p.listPrice > p.price ? '<span class="sale-tag">' + (p.refTag ? esc(p.refTag) + ' 推薦價' : '特價') + '</span>' + money(p.price) + ' <s class="list-price">' + money(p.listPrice) + '</s>' : money(p.price);
+    return p.listPrice > p.price ? '<span class="sale-tag">' + (p.priceTag ? esc(p.priceTag) : '特價') + '</span>' + money(p.price) + ' <s class="list-price">' + money(p.listPrice) + '</s>' : money(p.price);
   }
   var PAY_SUMMARY = '網銀／ATM 轉帳、無卡匯款（中信、台新）、LINE Pay';
   function shipRule() { return SETTINGS.shipFee > 0 ? '運費 ' + money(SETTINGS.shipFee) + '，滿 ' + money(SETTINGS.shipFree) + ' 免運' : '免運費'; }
@@ -176,6 +176,25 @@
       if (!REF) { var s = JSON.parse(localStorage.getItem('tingmi_ref') || 'null'); if (s && now - s.t < 7 * 864e5 && STAFF[s.code]) REF = s; }
     } catch (e) { }
   })();
+  // 直播專區：主播連結 tingmi.tw/?by=主播 的頁面上方就是直播商品（tingmi.tw/live?by=主播 也會轉到同一頁）
+  var LIVE_KEY = 'tingmi_live', LIVE = false, LIVE_STATE = {}, LIVE_T0 = 0, LAST_RES = null;
+  function markLive() {
+    var was = LIVE; LIVE = true;
+    try { localStorage.setItem(LIVE_KEY, String(Date.now())); } catch (e) { }
+    return !was;
+  }
+  (function () {
+    try {
+      // 主播專屬連結（?by=）和直播專區是同一個入口：從主播連結來的客人（7 天內）直播中也用直播價
+      if (/^#\/live\b/.test(location.hash) || REF) markLive();
+      else if (Date.now() - Number(localStorage.getItem(LIVE_KEY) || 0) < 12 * 3600e3) LIVE = true;
+    } catch (e) { }
+  })();
+  // 後台說現在有沒有在直播；下播後的保留時間（endsInMin）到了就自動當作結束
+  function liveOn() {
+    if (!LIVE_STATE.on) return false;
+    return LIVE_STATE.endsInMin == null || Date.now() - LIVE_T0 < LIVE_STATE.endsInMin * 60000;
+  }
   // 造訪紀錄：打開網站時記一筆到後台「造訪紀錄」分頁；同一支手機 30 分鐘內只記一次
   (function () {
     try {
@@ -192,6 +211,7 @@
         /line/.test(host) || /\bLine\//.test(navigator.userAgent) ? 'LINE' : /tiktok/.test(host) ? 'TikTok' : /google/.test(host) ? 'Google 搜尋' : host;
       var page = (location.hash || '#/').replace(/^#\/?/, '') || '首頁';
       var m = page.match(/^p\/(.+)/); if (m) page = '商品 #' + decodeURIComponent(m[1]);
+      if (/^live\b/.test(page)) page = '直播專區';
       var send = function () {
         fetch(CFG.sheetApi, { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({ action: 'visit', ref: REF ? REF.name : '', from: from, page: page, mobile: /Mobi|Android|iPhone/i.test(navigator.userAgent), vid: vid }) }).catch(function () { });
@@ -203,11 +223,33 @@
     var name = STAFF[code];
     if (!name) return viewHome();
     var list = visible().filter(function (p) { return (p.by || []).indexOf(name) >= 0; });
-    return '<section class="section staff-head"><div class="section-head"><h1>' + esc(name) + ' 推薦<span class="en">Picks</span></h1><a href="#/shop">逛全部商品</a></div>' +
+    return liveSection(false) + '<section class="section staff-head"><div class="section-head"><h1>' + esc(name) + ' 推薦<span class="en">Picks</span></h1><a href="#/shop">逛全部商品</a></div>' +
       '<p class="cart-note">' + esc(name) + ' 在 IG 介紹的款式都在這裡，直接選顏色尺寸加入購物車就能下單。</p></section>' +
       (list.length ? grid(list) : '<p class="empty">商品整理中，先看看<a href="#/shop">全部商品</a>。</p>');
   }
   function visible() { return PRODUCTS.filter(function (p) { return pStatus(p) !== 'hidden'; }); }
+  function viewLive() { return liveSection(true) || '<section class="section live-head"><div class="section-head"><h1>直播專區<span class="en">Live</span></h1><a href="#/shop">逛全部商品</a></div></section>' +
+      '<p class="empty">今天直播的商品還在整理中，開播後重新整理就會出現。<br>先看看<a href="#/shop">全部商品</a>。</p>'; }
+  // 今天直播的商品區塊；沒有直播商品時回傳空字串
+  function liveSection(asPage) {
+    var list = visible().filter(function (p) { return p.isLive; }).sort(function (a, b) { return (a.liveNo || 999) - (b.liveNo || 999); });
+    var s = LIVE_STATE, on = liveOn(), host = REF ? REF.name : '';
+    var banner = !on ? '目前沒有直播<br><small>開播後直播價會自動出現，這頁每分鐘自動更新</small>'
+      : s.phase === 'grace' ? '<b>直播剛結束</b>，直播價保留到 ' + esc(s.keepUntil || '') + '，購物車裡的商品趕快結帳'
+      : '<b><i class="live-dot"></i>直播中</b>　現在下單就是直播價';
+    var cards = list.map(function (p) {
+      var c = card(p);
+      if (p.liveNo) c = c.replace('<div class="card-img">', '<div class="card-img"><span class="live-no">' + p.liveNo + ' 號</span>');
+      if (!on && p.livePrice && p.livePrice < p.price) c = c.replace('</div></a>', '<div class="live-hint">直播價 ' + money(p.livePrice) + '・直播時限定</div></div></a>');
+      return c;
+    }).join('');
+    if (!list.length) return '';
+    return '<section class="section live-head"><div class="section-head">' + (asPage ? '<h1>' : '<h2>') + (host ? esc(host) + ' 的' : '') + '直播商品<span class="en">Live</span>' + (asPage ? '</h1>' : '</h2>') + '<a href="#/shop">逛全部商品</a></div>' +
+      '<div class="live-banner' + (on ? ' on' : '') + '">' + banner + '</div>' +
+      '<p class="cart-note">直播介紹的款式都在這裡，' + (list.some(function (p) { return p.liveNo; }) ? '照直播喊的號碼找，' : '') + '選好顏色尺寸加入購物車就能下單。</p>' +
+      (CFG.liveUrl ? '<a class="btn ghost block" href="' + esc(CFG.liveUrl) + '" target="_blank" rel="noopener">回到直播間</a>' : '') + '</section>' +
+      '<div class="grid">' + cards + '</div>';
+  }
 
   // ---------- 購物車（存在這支手機的瀏覽器裡） ----------
   var CART_KEY = 'tingmi_cart_v1';
@@ -629,7 +671,7 @@
       cBtn.disabled = true; msg.textContent = '確認中…';
       var ok = cartLines().filter(function (l) { return l.ok; });
       fetch(SHEET_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action: 'quote', coupon: code, ref: REF ? REF.name : '', items: ok.map(function (l) { return { sku: l.p.sku, label: l.v.label, qty: l.it.qty }; }) })
+        body: JSON.stringify({ action: 'quote', coupon: code, ref: REF ? REF.name : '', live: LIVE, items: ok.map(function (l) { return { sku: l.p.sku, label: l.v.label, qty: l.it.qty }; }) })
       }).then(function (r) { return r.json(); }).then(function (res) {
         cBtn.disabled = false;
         if (!res.ok || !res.quote || !res.quote.coupon) { msg.textContent = (res && res.error) || '這個優惠碼不能使用'; return; }
@@ -662,7 +704,7 @@
         body: JSON.stringify({
           items: ok.map(function (l) { return { sku: l.p.sku, label: l.v.label, qty: l.it.qty }; }),
           customer: { name: f.name.value.trim(), phone: phone, storeName: f.storeName.value.trim(), storeId: f.storeId.value.trim(), email: f.email.value.trim(), note: f.note.value.trim() },
-          ref: REF ? REF.name : '',
+          ref: REF ? REF.name : '', live: LIVE,
           shipTogether: f.ship ? f.ship.value : 'together', payment: f.payment.value || 'transfer', agree: true, requestId: reqId,
           coupon: COUPON ? COUPON.code : ''
         })
@@ -1026,6 +1068,9 @@
       var p = bySku(parts[1]); tab = '';
       app.innerHTML = viewProduct(parts[1]);
       if (p && pStatus(p) !== 'hidden') { bindProduct(p); title = titleOf(p) + ' #' + p.sku + '｜TingMi 庭秘'; }
+    } else if (parts[0] === 'live') {
+      if (markLive() && LAST_RES) applySheet(LAST_RES);
+      tab = 'home'; app.innerHTML = viewLive(); title = '直播專區｜TingMi 庭秘';
     } else if (parts[0] === 'by' && parts[1]) {
       tab = 'home'; app.innerHTML = viewStaff(String(parts[1]).toLowerCase()); title = (STAFF[String(parts[1]).toLowerCase()] || '') + ' 推薦｜TingMi 庭秘';
     } else if (parts[0] === 'shop') {
@@ -1065,6 +1110,7 @@
   }
   // 試算表的商品資料 → 網站用的格式。照片沒填時，沿用 products.js 裡同貨號的照片。
   function applySheet(res) {
+    if (res !== LAST_RES) { LAST_RES = res; LIVE_STATE = res.live || {}; LIVE_T0 = Date.now(); }
     var local = {};
     (window.TINGMI_PRODUCTS || []).forEach(function (p) { local[p.sku.toUpperCase()] = p; });
     var inv = {};
@@ -1083,9 +1129,12 @@
       var photos = sp.photos && sp.photos.length
         ? sp.photos.map(function (x) { return { src: x.src, color: x.color || '', flat: false }; })
         : (lp ? lp.photos : []);
-      var useRef = REF && sp.refPrice > 0 && sp.refPrice < sp.price;
-      return { sku: sp.sku, name: sp.name, category: sp.category, price: useRef ? sp.refPrice : sp.price, refTag: useRef ? REF.name : '',
-        listPrice: useRef ? (sp.listPrice > sp.price ? sp.listPrice : sp.price) : (sp.listPrice > sp.price ? sp.listPrice : 0), desc: sp.desc || '', by: sp.by || [], cover: sp.cover || 1, colors: colors, sizes: sizes, variants: variants, photos: photos };
+      // 價格：優惠價 → 推薦價（專屬連結）→ 直播價（直播專區＋直播時段），取最便宜；後台結帳會再算一次
+      var price = sp.price, listPrice = sp.listPrice > sp.price ? sp.listPrice : 0, tag = '', lv = sp.live || null;
+      if (REF && sp.refPrice > 0 && sp.refPrice < price) { listPrice = listPrice || price; price = sp.refPrice; tag = REF.name + ' 推薦價'; }
+      if (LIVE && lv && lv.price > 0 && lv.price < price && liveOn()) { listPrice = listPrice || price; price = lv.price; tag = '直播價'; }
+      return { sku: sp.sku, name: sp.name, category: sp.category, price: price, priceTag: tag, listPrice: listPrice,
+        isLive: !!lv, liveNo: lv ? lv.no || 0 : 0, livePrice: lv ? lv.price || 0 : 0, desc: sp.desc || '', by: sp.by || [], cover: sp.cover || 1, colors: colors, sizes: sizes, variants: variants, photos: photos };
     });
     INV = inv;
     var rs = res.settings || {};
@@ -1108,6 +1157,12 @@
     }).catch(function () { ONLINE = false; });
   }
   window.addEventListener('hashchange', function () { route(); window.scrollTo(0, 0); });
+  // 主播頁／直播專區開著時，每分鐘更新一次商品和直播狀態（開播、下播會自動切換價格）
+  setInterval(function () {
+    var onLive = function () { return /^#\/(live|by\/)/.test(location.hash); };
+    if (!SHEET_API || !onLive() || document.hidden) return;
+    loadInventory().then(function () { if (onLive()) { var y = window.scrollY; route(); window.scrollTo(0, y); } });
+  }, 60000);
   if (SHEET_API) {
     // 等試算表的商品載入，避免先顯示已下架的商品；8 秒內沒回應就先用內建資料顯示
     app.innerHTML = '<p class="empty">商品載入中…</p>';

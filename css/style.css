@@ -464,3 +464,14 @@ a.channel:active { background: #fff; }
 .member button.link { background: none; border: 0; padding: 0; color: var(--rose); text-decoration: underline; font-size: 13px; cursor: pointer; justify-self: start; }
 .checkout input.locked { background: #f3eeea; color: #8a7d78; }
 .checkout label .sub-note { display: block; color: #8a7d78; font-size: 12px; font-weight: 400; margin-top: 4px; }
+
+/* 直播專區 */
+.live-head .live-host { margin: 0 0 8px; font-size: 14px; color: var(--ink-2); }
+.live-banner { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; font-size: 14px; line-height: 1.6; margin-bottom: 10px; }
+.live-banner small { color: var(--muted); font-size: 12.5px; }
+.live-banner.on { background: var(--rose-soft); border-color: #e3c3c8; color: var(--ink); }
+.live-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #e0303f; margin-right: 6px; vertical-align: 1px; animation: livePulse 1.4s ease-in-out infinite; }
+@keyframes livePulse { 50% { opacity: .35; } }
+.live-no { position: absolute; right: 8px; top: 8px; z-index: 1; background: rgba(29, 24, 23, .82); color: #fff; font-size: 12px; font-weight: 700; padding: 2px 9px; border-radius: 999px; }
+.live-hint { font-size: 12px; color: var(--rose); margin-top: 2px; }
+.live-head .btn.block { margin-top: 4px; }
