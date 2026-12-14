@@ -234,6 +234,7 @@
   function liveSection(asPage) {
     var list = visible().filter(function (p) { return p.isLive; }).sort(function (a, b) { return (a.liveNo || 999) - (b.liveNo || 999); });
     var s = LIVE_STATE, on = liveOn(), host = REF ? REF.name : '';
+    var liveUrl = (REF && (CFG.staffLive || {})[REF.code]) || CFG.liveUrl;
     var banner = !on ? '目前沒有直播<br><small>開播後直播價會自動出現，這頁每分鐘自動更新</small>'
       : s.phase === 'grace' ? '<b>直播剛結束</b>，直播價保留到 ' + esc(s.keepUntil || '') + '，購物車裡的商品趕快結帳'
       : '<b><i class="live-dot"></i>直播中</b>　現在下單就是直播價';
@@ -247,7 +248,7 @@
     return '<section class="section live-head"><div class="section-head">' + (asPage ? '<h1>' : '<h2>') + (host ? esc(host) + ' 的' : '') + '直播商品<span class="en">Live</span>' + (asPage ? '</h1>' : '</h2>') + '<a href="#/shop">逛全部商品</a></div>' +
       '<div class="live-banner' + (on ? ' on' : '') + '">' + banner + '</div>' +
       '<p class="cart-note">直播介紹的款式都在這裡，' + (list.some(function (p) { return p.liveNo; }) ? '照直播喊的號碼找，' : '') + '選好顏色尺寸加入購物車就能下單。</p>' +
-      (CFG.liveUrl ? '<a class="btn ghost block" href="' + esc(CFG.liveUrl) + '" target="_blank" rel="noopener">回到直播間</a>' : '') + '</section>' +
+      (liveUrl ? '<a class="btn ghost block" href="' + esc(liveUrl) + '" target="_blank" rel="noopener">回到直播間</a>' : '') + '</section>' +
       '<div class="grid">' + cards + '</div>';
   }
 
