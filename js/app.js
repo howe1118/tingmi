@@ -1127,7 +1127,11 @@
         return { label: v.label, color: v.color, size: v.size, note: notes[v.label] || '' };
       });
       sizes.sort(function (a, b) { var x = SIZE_ORDER.indexOf(a), y = SIZE_ORDER.indexOf(b); return (x < 0 ? 99 : x) - (y < 0 ? 99 : y); });
-      var photos = sp.photos && sp.photos.length
+      // 從主播專屬連結進來：有她自己拍的照片就用她的，沒有就沿用官網照片
+      var hp = REF && sp.hostPhotos && sp.hostPhotos[REF.name];
+      var photos = hp && hp.length
+        ? hp.map(function (x) { return { src: x.src, color: x.color || '', flat: false }; })
+        : sp.photos && sp.photos.length
         ? sp.photos.map(function (x) { return { src: x.src, color: x.color || '', flat: false }; })
         : (lp ? lp.photos : []);
       // 價格：優惠價 → 推薦價（專屬連結）→ 直播價（直播專區＋直播時段），取最便宜；後台結帳會再算一次
@@ -1135,7 +1139,7 @@
       if (REF && sp.refPrice > 0 && sp.refPrice < price) { listPrice = listPrice || price; price = sp.refPrice; tag = REF.name + ' 推薦價'; }
       if (LIVE && lv && lv.price > 0 && lv.price < price && liveOn()) { listPrice = listPrice || price; price = lv.price; tag = '直播價'; }
       return { sku: sp.sku, name: sp.name, category: sp.category, price: price, priceTag: tag, listPrice: listPrice,
-        isLive: !!lv, liveNo: lv ? lv.no || 0 : 0, livePrice: lv ? lv.price || 0 : 0, desc: sp.desc || '', by: sp.by || [], cover: sp.cover || 1, colors: colors, sizes: sizes, variants: variants, photos: photos };
+        isLive: !!lv, liveNo: lv ? lv.no || 0 : 0, livePrice: lv ? lv.price || 0 : 0, desc: sp.desc || '', by: sp.by || [], cover: hp && hp.length ? 1 : sp.cover || 1, colors: colors, sizes: sizes, variants: variants, photos: photos };
     });
     INV = inv;
     var rs = res.settings || {};
