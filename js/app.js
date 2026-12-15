@@ -11,7 +11,8 @@
   var API = '/api';
   var CFG = window.TINGMI_CONFIG || {};
   var SHEET_API = String(CFG.sheetApi || '').trim();   // 有填：商品、庫存、訂單都走 Google 試算表後台
-  var SETTINGS = { acceptOrders: true, cod: false, shipFree: 2000, shipFee: 60, payDeadlineText: '下單後 24 小時內' };
+  var MODELS_DEFAULT = '庭庭 150cm／36kg｜ㄗㄗ 160cm／40kg';
+  var SETTINGS = { splitFee: 60, acceptOrders: true, cod: false, shipFree: 2000, shipFee: 60, payDeadlineText: '下單後 24 小時內', preorderEta: '約 7～30 天', models: MODELS_DEFAULT };
   // 運費：滿門檻免運，否則收運費（門檻與運費在試算表「設定」分頁改）
   // 優惠期間：原價劃掉，顯示優惠價
   function priceHtml(p) {
@@ -76,6 +77,9 @@
   var CATEGORIES = ['洋裝', '套裝', '上衣', '外套', '褲子'];
   var CAT_EN = { '洋裝': 'Dresses', '套裝': 'Sets', '上衣': 'Tops', '外套': 'Outer', '褲子': 'Pants' };
   var SHIP_TEXT = { stock: '現貨約 3 個工作日出貨', preorder: '預購預計 7～30 天出貨' };
+  // 預購預計到貨：商品「預計到貨」欄 → 沒填就用「設定」的「預購預計到貨」
+  function etaOf(p) { return (p && p.eta) || SETTINGS.preorderEta || '約 7～30 天'; }
+  function preText(p) { return '預計' + etaOf(p).replace(/^預計/, '') + (/出貨|到貨/.test(etaOf(p)) ? '' : '出貨'); }
   var PRODUCTS = window.TINGMI_PRODUCTS || [];
   var INV = {};            // 後台設定的庫存：{ sku: { 規格: { mode: preorder|stock|off, qty } } }
   var ONLINE = false;      // 是否連得到網站後台（用 .bat 開啟時才有）
@@ -421,6 +425,7 @@
         p.sizes.map(function (s) { return '<button type="button" class="opt" data-size="' + esc(s) + '">' + esc(s) + '</button>'; }).join('') + '</div></div>'
         : '<div class="opt-group"><div class="opt-label">尺寸</div><div class="opt-note">目前未分尺寸，尺寸細節請私訊官方 LINE 確認。</div></div>') +
       (notes.length ? '<div class="opt-note">規格備註：' + esc(notes.join('、')) + '</div>' : '') +
+      sizeGuide(p) +
       '<div class="opt-group"><div class="opt-label">數量 <span id="qtyHint"></span></div><div id="qtyBox">' + stepper('pdp', 1, 20) + '</div></div>' +
 
       '<dl class="spec-table">' +
@@ -429,12 +434,26 @@
       '<div><dt>材質／彈性</dt><dd class="muted">待核對，請私訊官方 LINE</dd></div>' +
       '<div><dt>下單方式</dt><dd>加入購物車後在官網結帳，或私訊官方 LINE @tingmi20</dd></div>' +
       '<div><dt>付款方式</dt><dd>' + PAY_SUMMARY + '（送出訂單後付款，<a href="#/info/shopping"><u>購物須知</u></a>）</dd></div>' +
-      '<div><dt>出貨</dt><dd>7-11 店到店；' + shipRule() + '；現貨約 3 個工作日，預購 7～30 天</dd></div>' +
+      '<div><dt>出貨</dt><dd>7-11 店到店；' + shipRule() + '；現貨約 3 個工作日，預購' + esc(etaOf(p)) + '</dd></div>' +
       '</dl></div></div>' +
 
       '<div class="pdp-cta"><div class="picked" id="pickedLine">請先選擇' + (hasSize ? '顏色和尺寸' : '顏色') + '</div>' +
       '<div class="cta-row"><button type="button" class="btn ghost" id="lineBtn">LINE 詢問／下單</button>' +
       '<button type="button" class="btn primary" id="addBtn">加入購物車</button></div></div>';
+  }
+
+  // 尺寸表（商品「尺寸表」欄，一行一個尺寸）＋模特兒身材與試穿
+  function sizeGuide(p) {
+    var rows = String(p.sizeChart || '').split(/\n/).map(function (l) { return l.trim(); }).filter(String).map(function (l) {
+      var m = l.match(/^([A-Za-z0-9]{1,4}|均碼|單一尺寸|F)\s*[:：|｜\s]\s*(.+)$/);
+      return m ? '<tr><th>' + esc(m[1].toUpperCase()) + '</th><td>' + esc(m[2]) + '</td></tr>' : '<tr><td colspan="2">' + esc(l) + '</td></tr>';
+    });
+    var models = String(SETTINGS.models || '').split(/[｜|\n]/).map(function (x) { return x.trim(); }).filter(String);
+    if (!rows.length && !models.length && !p.fit) return '';
+    return '<details class="size-guide"' + (rows.length ? ' open' : '') + '><summary>尺寸表與模特兒試穿</summary>' +
+      (rows.length ? '<table class="size-table">' + rows.join('') + '</table><p class="hint">單位：公分，平量，誤差 1～3 公分屬正常。</p>' : '<p class="hint">這款的尺寸表整理中，可以先參考模特兒身材，或私訊官方 LINE 問尺寸。</p>') +
+      (models.length ? '<div class="model-box"><b>模特兒身材</b>' + models.map(function (m) { return '<span>' + esc(m) + '</span>'; }).join('') + '</div>' : '') +
+      (p.fit ? '<div class="model-box"><b>試穿</b><span>' + esc(p.fit) + '</span></div>' : '') + '</details>';
   }
 
   function bindStepper(scope, get, set) {
@@ -475,7 +494,7 @@
       if (s.mode === 'soldout') return '<b class="sold">售完</b>這個規格現貨已售完。' + (SHEET_API ? '<button type="button" class="link" id="rsOpen">補貨時通知我</button>' +
         '<span class="rs-form" id="rsForm" hidden><input type="email" id="rsEmail" inputmode="email" maxlength="80" placeholder="您的 Email" value="' + esc(MEMBER ? MEMBER.email : '') + '"><button type="button" class="btn primary" id="rsSend">登記</button><small id="rsMsg"></small></span>' : '也可以私訊官方 LINE 詢問補貨。');
       if (s.mode === 'off') return '<b class="sold">未販售</b>這個規格目前沒有販售。';
-      return '<b>預購</b>' + SHIP_TEXT.preorder + '。想問現貨請私訊官方 LINE <a href="' + LINE_URL + '" target="_blank" rel="noopener"><u>@tingmi20</u></a>。';
+      return '<b>預購</b>' + preText(p) + '（付款後開始計算）。想問現貨請私訊官方 LINE <a href="' + LINE_URL + '" target="_blank" rel="noopener"><u>@tingmi20</u></a>。';
     }
     function render() {
       [].forEach.call(document.querySelectorAll('#colors .opt'), function (b) {
@@ -494,9 +513,9 @@
       else {
         box.className = 'preorder-box ' + (ps === 'stock' ? 'stock' : '');
         box.innerHTML = ps === 'stock' ? '<b class="st">現貨</b>' + SHIP_TEXT.stock + '，選好規格會顯示剩餘件數。'
-          : ps === 'mixed' ? '<b class="st">現貨</b><b>預購</b>部分規格有現貨（約 3 個工作日出貨），其他為預購（7～30 天）。'
+          : ps === 'mixed' ? '<b class="st">現貨</b><b>預購</b>部分規格有現貨（約 3 個工作日出貨），其他為預購（' + esc(preText(p)) + '）。'
           : statusText({ mode: 'preorder' });
-        spec.textContent = ps === 'stock' ? '現貨' : ps === 'mixed' ? '部分現貨、部分預購' : '預購中（預計 7～30 天出貨）';
+        spec.textContent = ps === 'stock' ? '現貨' : ps === 'mixed' ? '部分現貨、部分預購' : '預購中（' + preText(p) + '）';
       }
       var max = v ? maxQty(p, v) : 20;
       if (state.qty > max) state.qty = Math.max(1, max);
@@ -596,7 +615,7 @@
     var bad = lines.filter(function (l) { return !l.ok; });
     return '<div class="section"><div class="section-head"><h2>購物車<span class="en">Cart</span></h2><span class="muted" style="font-size:13px">' + lines.length + ' 項</span></div></div>' +
       '<ul class="cart-list">' + lines.map(function (l, i) {
-        var st = l.s.mode === 'stock' ? '<span class="tag st">現貨・約 3 個工作日</span>' : l.s.mode === 'preorder' ? '<span class="tag">預購・7～30 天</span>' : '<span class="tag sold">已售完</span>';
+        var st = l.s.mode === 'stock' ? '<span class="tag st">現貨・約 3 個工作日</span>' : l.s.mode === 'preorder' ? '<span class="tag">預購・' + esc(etaOf(l.p)) + '</span>' : '<span class="tag sold">已售完</span>';
         return '<li class="cart-item" data-i="' + i + '">' +
           '<a href="#/p/' + encodeURIComponent(l.p.sku) + '" class="ci-img">' + imgTag(photoFor(l.p, l.v.color), l.p.name) + '</a>' +
           '<div class="ci-body"><div class="ci-name">' + esc(l.p.name) + '</div>' +
@@ -612,24 +631,31 @@
       '<div class="cart-sum"><span>應付金額</span><b>' + money(pr.grand) + '</b></div>' +
       (pr.next ? '<p class="cart-note free">' + esc(pr.next) + '</p>' : '') +
       (ship ? '<p class="cart-note free">再買 ' + money(SETTINGS.shipFree - (total - pr.discount)) + ' 就免運（折扣後滿 ' + money(SETTINGS.shipFree) + ' 免運）</p>' : '') +
+      (curPeriod() ? '<p class="cart-note">' + mergeText() + '結帳時可以選「要併單」：同一期、同一支手機選了併單的訂單會等這期結束一起寄，運費合併計算。送出後會顯示實際運費。</p>' : '') +
       '<div class="coupon" id="couponBox">' + (COUPON
         ? '<span>已使用優惠碼 <b>' + esc(COUPON.code) + '</b>（' + (COUPON.type === 'rate' ? zhe(COUPON.off) : '折 ' + money(COUPON.off)) + (COUPON.min ? '，滿 ' + money(COUPON.min) + ' 可用' : '') + (COUPON.skus && COUPON.skus.length ? '，限 #' + esc(COUPON.skus.join('、#')) : '') + '）</span><button type="button" class="link" id="couponDel">取消</button>'
         : '<input id="couponIn" maxlength="30" placeholder="有優惠碼嗎？" autocapitalize="characters"><button type="button" class="btn ghost" id="couponBtn">使用</button>') +
         '<div class="coupon-msg" id="couponMsg" role="status">' + esc(pr.couponErr) + '</div></div>' +
       flowBox() +
-
+      liveBox(lines) +
       '<form class="checkout" id="checkout" novalidate>' +
-      '<h3>收件資料（7-11 門市取貨）</h3>' +
+      '<fieldset class="ship"><legend>取貨方式</legend>' +
+      '<label><input type="radio" name="pickup" value="711" checked> <span><b>7-11 取貨</b>：' + shipRule() + '</span></label>' +
+      '<label><input type="radio" name="pickup" value="store"> <span><b>門市自取（免運）</b>：' + PICKUP_ADDR + '。一樣要先付款才保留，付款後保留 ' + (SETTINGS.pickupDays || 7) + ' 天</span></label>' +
+      '<p class="hint" id="pickHint" hidden>選門市自取：運費 0，到店報訂單編號或手機取貨。之後想改寄送，可在「查訂單」自己改（未滿免運要補運費）。</p></fieldset>' +
+      '<h3>收件資料</h3>' +
       '<label>收件人姓名<input name="name" autocomplete="name" maxlength="30" required placeholder="請填真實姓名，取貨要核對"></label>' +
       '<label>手機<input name="phone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="12" required placeholder="09xxxxxxxx"></label>' +
-      '<div class="two"><label>7-11 門市名稱<input name="storeName" maxlength="40" required placeholder="例如：一中門市"></label>' +
+      '<div id="storeBox"><div class="two"><label>7-11 門市名稱<input name="storeName" maxlength="40" required placeholder="例如：一中門市"></label>' +
       '<label>門市店號<input name="storeId" inputmode="numeric" maxlength="6" required placeholder="6 位數字"></label></div>' +
-      '<p class="hint">門市店號可以在 <a href="https://emap.pcsc.com.tw/" target="_blank" rel="noopener">7-11 門市查詢</a> 找到。</p>' +
+      '<p class="hint">門市店號可以在 <a href="https://emap.pcsc.com.tw/" target="_blank" rel="noopener">7-11 門市查詢</a> 找到。</p></div>' +
       '<label>Email<input name="email" type="email" inputmode="email" autocomplete="email" maxlength="80" placeholder="出貨時會寄通知到這裡"></label>' +
       '<label>備註（選填）<textarea name="note" maxlength="300" rows="2"></textarea></label>' +
-      (hasStock && hasPre ? '<fieldset class="ship"><legend>現貨和預購一起買，要怎麼寄？</legend>' +
-        '<label><input type="radio" name="ship" value="together" checked> 等預購到齊一起寄</label>' +
-        '<label><input type="radio" name="ship" value="separate"> 現貨先寄，預購到了再寄（第二次寄送的運費由客服確認）</label></fieldset>' : '') +
+      (hasStock && hasPre ? '<fieldset class="ship" id="splitBox"><legend>現貨和預購一起買，要怎麼寄？</legend>' +
+        '<label><input type="radio" name="ship" value="together" checked> <span><b>一起寄</b>：等預購到貨，和現貨同一箱寄出（不加運費）</span></label>' +
+        '<label><input type="radio" name="ship" value="separate"> <span><b>分開寄</b>：現貨先寄，預購到貨再寄第二箱，<b>加收運費 ' + money(SETTINGS.splitFee) + '</b>（滿額免運也會加收）</span></label>' +
+        '<p class="hint" id="splitHint" hidden>已選分開寄：應付金額 +' + money(SETTINGS.splitFee) + '，送出後會顯示在運費裡。</p></fieldset>' : '') +
+      mergeBox(false) +
       '<fieldset class="ship"><legend>付款方式</legend><label><input type="radio" name="payment" value="transfer" checked> 先付款：' + PAY_SUMMARY + '（送出後顯示付款資訊）</label>' +
       (SETTINGS.cod ? '<label><input type="radio" name="payment" value="cod"> 7-11 取貨付款</label>' : '') + '</fieldset>' +
       '<label class="agree"><input type="checkbox" name="agree"> 我已閱讀<a href="#/info/shopping" target="_blank"><u>購物須知</u></a>與<a href="#/info/privacy" target="_blank"><u>隱私政策</u></a>，同意 TingMi 庭秘使用以上姓名、手機與門市資料處理這筆訂單和出貨。</label>' +
@@ -639,7 +665,23 @@
       '</form>' +
       '<div class="alt-line"><p>想直接跟客服說？</p><button type="button" class="btn ghost block" id="cartLine">用 LINE 傳整張購物車</button></div>';
   }
+  // 直播價：要登入會員、同一顏色尺寸限購、付款期限另計
+  function liveLimit() { return typeof SETTINGS.liveLimit === 'number' ? SETTINGS.liveLimit : 2; }
+  function liveBox(lines) {
+    var lv = lines.filter(function (l) { return l.ok && l.p.priceTag === '直播價'; });
+    if (!lv.length) return '';
+    var over = lv.filter(function (l) { return liveLimit() > 0 && l.it.qty > liveLimit(); });
+    return '<div class="live-box">' +
+      (MEMBER ? '<b>直播價商品</b>：已登入會員 ' + esc(MEMBER.email) + '。'
+        : '<b>直播價商品要先登入會員才能結帳。</b><a class="btn primary" href="#/member" id="liveLogin">登入／註冊會員</a>' + (SETTINGS.welcomeOff ? '<small>第一次加入送 NT$' + SETTINGS.welcomeOff + ' 優惠碼</small>' : '')) +
+      '<small>' + (liveLimit() > 0 ? '同一個顏色、尺寸直播價每人限購 ' + liveLimit() + ' 件（包色不受影響）。' : '') +
+      '直播價訂單請在 ' + esc(String(SETTINGS.liveDue || '隔日12:00').replace(/(\D)(\d)/, '$1 $2')) + ' 前付款，逾期自動取消。</small>' +
+      (over.length ? '<small class="warn">' + over.map(function (l) { return '#' + esc(l.p.sku) + ' ' + esc(l.v.label); }).join('、') + ' 超過限購，請調整數量</small>' : '') +
+      '</div>';
+  }
   function bindCart() {
+    var ll = document.getElementById('liveLogin');
+    if (ll) ll.addEventListener('click', function () { sessionStorage.setItem('tingmi_back', '#/cart'); });
     var lines = cartLines();
     if (!lines.length) return;
     [].forEach.call(document.querySelectorAll('.cart-item'), function (li) {
@@ -681,6 +723,23 @@
     });
     var form = document.getElementById('checkout');
     if (MEMBER) ['name', 'phone', 'email', 'storeName', 'storeId'].forEach(function (k) { var el = form.elements[k]; if (el && !el.value && MEMBER[k]) el.value = MEMBER[k]; });
+    form.addEventListener('change', function (e) {
+      if (e.target.name === 'ship') { var h = document.getElementById('splitHint'); if (h) h.hidden = e.target.value !== 'separate'; syncMergeBox(); }
+      if (e.target.name === 'pickup') {
+        var pk = e.target.value === 'store';
+        document.getElementById('storeBox').hidden = pk; document.getElementById('pickHint').hidden = !pk;
+        var sb = document.getElementById('splitBox'); if (sb) sb.hidden = pk;
+        syncMergeBox();
+      }
+    });
+    // 併單題：門市自取、或現貨＋預購選「一起寄」（整箱等預購）時不用問
+    function syncMergeBox() {
+      var mb = document.getElementById('mergeBox'); if (!mb) return;
+      var f = form.elements, pk = f.pickup && f.pickup.value === 'store', tog = document.getElementById('splitBox') && f.ship && f.ship.value === 'together';
+      mb.hidden = pk || tog;
+      var sp = document.getElementById('mergeSplit'); if (sp) sp.hidden = !(document.getElementById('splitBox') && f.ship && f.ship.value === 'separate');
+    }
+    syncMergeBox();
     form.addEventListener('submit', function (e) {
       e.preventDefault();
       var f = form.elements, err = document.getElementById('formErr');
@@ -688,10 +747,17 @@
       var phone = f.phone.value.replace(/[\s-]/g, '');
       if (!f.name.value.trim()) return show('請填寫收件人姓名', f.name);
       if (!/^09\d{8}$/.test(phone)) return show('手機號碼請填 09 開頭共 10 碼', f.phone);
-      if (!f.storeName.value.trim()) return show('請填寫 7-11 門市名稱', f.storeName);
-      if (!/^\d{6}$/.test(f.storeId.value.trim())) return show('7-11 門市店號是 6 位數字', f.storeId);
+      var pickup = f.pickup && f.pickup.value === 'store';
+      if (!pickup && !f.storeName.value.trim()) return show('請填寫 7-11 門市名稱', f.storeName);
+      if (!pickup && !/^\d{6}$/.test(f.storeId.value.trim())) return show('7-11 門市店號是 6 位數字', f.storeId);
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.value.trim())) return show('請填寫正確的 Email，出貨通知會寄到這裡', f.email);
+      var mbx = document.getElementById('mergeBox');
+      if (mbx && !mbx.hidden && !f.merge.value) return show('請選擇要不要併單', document.querySelector('input[name=merge]'));
       if (!f.agree.checked) return show('請先勾選同意個資使用說明', f.agree);
+      var lvl = cartLines().filter(function (l) { return l.ok && l.p.priceTag === '直播價'; });
+      if (lvl.length && !MEMBER) { sessionStorage.setItem('tingmi_back', '#/cart'); return show('直播價商品要先登入會員才能結帳，請按上面的「登入／註冊會員」。'); }
+      var lvo = lvl.filter(function (l) { return liveLimit() > 0 && l.it.qty > liveLimit(); })[0];
+      if (lvo) return show('#' + lvo.p.sku + ' ' + lvo.v.label + ' 直播價每人限購 ' + liveLimit() + ' 件，請調整數量');
       if (DEMO) return show('這是示範模式，不會真的下單。要正式下單請到 tingmi.tw（網址不要加 ?demo=1）。');
       if (!ONLINE) return show(offlineMsg());
       var ok = cartLines().filter(function (l) { return l.ok; });
@@ -705,8 +771,8 @@
         body: JSON.stringify({
           items: ok.map(function (l) { return { sku: l.p.sku, label: l.v.label, qty: l.it.qty }; }),
           customer: { name: f.name.value.trim(), phone: phone, storeName: f.storeName.value.trim(), storeId: f.storeId.value.trim(), email: f.email.value.trim(), note: f.note.value.trim() },
-          ref: REF ? REF.name : '', live: LIVE,
-          shipTogether: f.ship ? f.ship.value : 'together', payment: f.payment.value || 'transfer', agree: true, requestId: reqId,
+          ref: REF ? REF.name : '', live: LIVE, token: MEMBER ? MEMBER.token : '',
+          pickup: pickup ? 'store' : '', merge: mbx && !mbx.hidden ? f.merge.value : '', shipTogether: f.ship && !pickup ? f.ship.value : 'together', payment: f.payment.value || 'transfer', agree: true, requestId: reqId,
           coupon: COUPON ? COUPON.code : ''
         })
       }).then(function (r) { return r.json(); }).then(function (res) {
@@ -728,7 +794,7 @@
     if (!o || o.id !== id) return '<p class="empty">找不到這筆訂單資訊。<br>有問題請私訊官方 LINE @tingmi20。</p>';
     var text = '您好，我在官網下單了，訂單編號：' + o.id + '\n' + o.items.map(function (it, i) {
       return (i + 1) + '. ' + it.name + ' #' + it.sku + '｜' + it.label + '｜× ' + it.qty;
-    }).join('\n') + (o.discount ? '\n折扣：-' + money(o.discount) : '') + '\n應付金額：' + money(o.grand != null ? o.grand : o.total) + (o.shipping ?'（含運費 ' + money(o.shipping) + '）' : '');
+    }).join('\n') + (o.discount ? '\n折扣：-' + money(o.discount) : '') + '\n應付金額：' + money(o.grand != null ? o.grand : o.total) + (o.shipping > 0 ? '（含運費 ' + money(o.shipping) + '）' : '') + (o.merged ? '\n和 ' + o.merged.with.join('、') + ' 併單，同一箱寄出' : '');
     return '<div class="done"><div class="done-mark" aria-hidden="true">✓</div><h1>訂單已送出</h1>' +
       '<p>訂單編號 <b class="oid">' + esc(o.id) + '</b></p>' +
       '<p class="status-line">目前狀態：<b class="st-chip">待付款</b>' + (o.deadline ? '　付款期限：<b>' + esc(o.deadline) + '</b>' : '') + '</p>' +
@@ -738,13 +804,17 @@
       }).join('') + '</ul>' +
       '<div class="cart-sum sub"><span>商品合計</span><b>' + money(o.total) + '</b></div>' +
       discountRows({ parts: o.discounts || [] }) +
-      (o.grand != null ? '<div class="cart-sum sub"><span>運費</span><b>' + (o.shipping ? money(o.shipping) : '免運') + '</b></div>' +
+      (o.pickup ? '<div class="merge-note">門市自取：' + PICKUP_ADDR + '。付款確認後幫您保留 ' + (SETTINGS.pickupDays || 7) + ' 天，到店報訂單編號或手機取貨。</div>' : '') +
+      (o.merged ? '<div class="merge-note">已和 <b>' + esc(o.merged.with.join('、')) + '</b> 併單（' + esc(o.merged.period) + '），同一箱寄出，運費合併計算。</div>' : '') +
+      (o.mergeOpt === 'yes' ? '<div class="merge-note">您選了<b>併單</b>：這張會等' + esc(o.mergeUntil) + '後，和同期選併單的訂單一起寄出。</div>' : o.mergeOpt === 'no' ? '<div class="merge-note">您選了<b>不併單</b>：確認付款後就安排出貨。</div>' : '') +
+      (o.grand != null ? '<div class="cart-sum sub' + (o.shipping < 0 ? ' disc' : '') + '"><span>' + (o.shipping < 0 ? '併單折抵已付運費' : '運費') + '</span><b>' + shipText(o.shipping, o.merged) + '</b></div>' +
         '<div class="cart-sum"><span>應付金額</span><b>' + money(o.grand) + '</b></div>' : '') +
-      (o.mixed ? '<p class="cart-note">寄送方式：' + (o.shipTogether ? '等預購到齊一起寄' : '現貨先寄，預購到了再寄') + '</p>' : '') +
-      '<p class="cart-note">現貨約 3 個工作日出貨，預購 7～30 天。</p>' +
+      (o.mixed ? '<p class="cart-note">寄送方式：' + (o.shipTogether ? '一起寄（等預購到貨，同一箱寄出）' : '分開寄（現貨先寄，預購到貨再寄第二箱，運費已含加收 ' + money(o.splitFee || SETTINGS.splitFee) + '）') + '</p>' : '') +
+      (o.mergeOpt === 'yes' ? '' : '<p class="cart-note">現貨約 3 個工作日出貨' + (o.items.some(function (it) { return it.type !== 'stock'; }) ? '，預購' + esc(o.items.filter(function (it) { return it.type !== 'stock'; }).map(function (it) { return etaOf(bySku(it.sku)); }).filter(function (x, i, a) { return a.indexOf(x) === i; }).join('、')) + '（付款後開始計算）' : '') + '。</p>') +
       payInfo(o.grand != null ? o.grand : o.total) +
       payForm(o.id, o.phone || '', o.grand != null ? o.grand : o.total) +
-      '<button type="button" class="btn ghost block" id="doneLine" style="margin-top:14px">有問題？傳訂單給官方 LINE</button>' +
+      '<a class="btn ghost block" href="#/track?id=' + encodeURIComponent(o.id) + '" style="margin-top:14px">之後查訂單進度</a>' +
+      '<button type="button" class="btn ghost block" id="doneLine" style="margin-top:8px">有問題？傳訂單給官方 LINE</button>' +
       '<a class="btn ghost block" href="#/shop" style="margin-top:8px">繼續逛逛</a></div>' +
       '<script type="text/plain" id="doneText">' + esc(text) + '</script>';
   }
@@ -820,7 +890,8 @@
         body: JSON.stringify({ action: 'paid', id: id, phone: phone, method: f.method.value, last5: last5, amount: amount, memo: f.memo.value.trim() })
       }).then(function (r) { return r.json(); }).then(function (res) {
         if (!res.ok) { btn.disabled = false; btn.textContent = '我已付款，送出回報'; return show(res.error || '送出失敗，請再試一次'); }
-        form.outerHTML = '<div class="pay-ok"><div class="done-mark" aria-hidden="true">✓</div><h3>已收到您的付款回報</h3>' +
+        form.outerHTML = res.report && res.report.extra ? '<div class="pay-ok"><div class="done-mark" aria-hidden="true">✓</div><h3>已收到您的補運費回報</h3><p>訂單 ' + esc(id) + ' 我們核對入帳後就會寄出，謝謝您！</p></div>'
+          : '<div class="pay-ok"><div class="done-mark" aria-hidden="true">✓</div><h3>已收到您的付款回報</h3>' +
           '<p>訂單 ' + esc(id) + ' 目前狀態：<b class="st-chip">待核帳</b></p><p>我們核對入帳後會改為「已付款」並安排出貨，謝謝您！</p></div>';
       }).catch(function () {
         btn.disabled = false; btn.textContent = '我已付款，送出回報';
@@ -828,6 +899,255 @@
       });
     });
   }
+  // ---------- 訂單進度（會員頁、查訂單頁共用） ----------
+  var TRACK_URL = 'https://eservice.7-11.com.tw/e-tracking/search.aspx';
+  var PICKUP_ADDR = '台中市北區一中街 160-20 號 1 樓（營業 14:00～22:00）';
+
+  // 併單期（後台「設定」的「併單期」）：例如 [[1,2,3],[4,5,6,7]] → 「週一～週三、週四～週日」
+  function mergeText() {
+    var g = SETTINGS.mergeGroups || [], W = '一二三四五六日';
+    if (!g.length) return '';
+    return g.map(function (x) { return '週' + W.charAt(x[0] - 1) + (x.length > 1 ? '～週' + W.charAt(x[x.length - 1] - 1) : ''); }).join('、') + '各為一期，';
+  }
+  // 今天屬於哪一期併單（台灣時間）：{ label: '週四～週日', end: '12/20（週日）' }；今天不在任何一期回傳 null
+  function curPeriod() {
+    var g = SETTINGS.mergeGroups || [], W = '一二三四五六日', t = new Date(Date.now() + 8 * 3600e3), u = t.getUTCDay() || 7;
+    var x = g.filter(function (a) { return a.indexOf(u) >= 0; })[0];
+    if (!x) return null;
+    var end = new Date(t.getTime() + (x[x.length - 1] - u) * 864e5);
+    return { label: '週' + W.charAt(x[0] - 1) + (x.length > 1 ? '～週' + W.charAt(x[x.length - 1] - 1) : ''), end: (end.getUTCMonth() + 1) + '/' + end.getUTCDate() + '（週' + W.charAt(x[x.length - 1] - 1) + '）' };
+  }
+  function mergeBox(staff) {
+    var cp = curPeriod(); if (!cp) return '';
+    return '<fieldset class="ship" id="mergeBox"><legend>要不要併單？（必選）</legend>' +
+      (staff ? '<p class="hint">現貨＋預購選「一起寄」時不用管這題（整箱等預購到齊）。</p>' : '<p class="hint" id="mergeSplit" hidden>您選了分開寄：這題只管<b>現貨那一箱</b>，預購那箱到貨就寄。</p>') +
+      '<label><input type="radio" name="merge" value="yes"> <span><b>要併單</b>：這張先不寄，等這期（' + cp.label + '）結束、' + cp.end + '後和' + (staff ? '客人' : '您') + '同期的其他訂單一起寄。運費合併計算，前一張付過的運費會在後面的單扣回。</span></label>' +
+      '<label><input type="radio" name="merge" value="no"> <span><b>不併單</b>：確認付款後就安排出貨（現貨約 3 個工作日），運費這張自己算；寄出後，之後的單就不能再和它合併運費。</span></label></fieldset>';
+  }
+  function shipText(n, merged) { return n < 0 ? '-' + money(-n) : n ? money(n) : merged ? '免運（併單）' : '免運'; }
+  function mergeLine(o) { return o.mergedWith && o.mergedWith.length ? '<div class="merge-note">和 <b>' + esc(o.mergedWith.join('、')) + '</b> 同一箱寄出</div>' : ''; }
+  function progressHtml(o) {
+    var st = o.status;
+    if (st === '已取消') return '<div class="track-note cancel">這筆訂單已取消。有疑問請私訊官方 LINE @tingmi20。</div>';
+    var step = st === '已出貨' ? 2 : st === '已付款' ? 1 : 0;
+    var labels = ['已下單', '已付款', o.pickup ? '已取貨' : '已出貨'];
+    var bar = '<ol class="track-bar">' + labels.map(function (l, i) {
+      return '<li class="' + (i < step ? 'done' : i === step ? 'now' : '') + '"><i></i><span>' + l + '</span></li>';
+    }).join('') + '</ol>';
+    var note = '';
+    if (st === '待付款') note = '還沒收到付款回報' + (o.deadline ? '，請在 <b>' + esc(o.deadline) + '</b> 前付款' : '') + '。<a class="link" href="#/pay?id=' + encodeURIComponent(o.id) + (o.total ? '&amt=' + o.total : '') + '">看付款帳號／回報付款</a>';
+    else if (st === '待核帳') note = '已收到您的付款回報，店家核對入帳中（營業時間 14:00～22:00 處理）。';
+    else if (st === '已付款' && o.pickup) note = '已確認付款，商品幫您保留在門市：' + PICKUP_ADDR + '。' + (o.eta ? '預購商品' + esc(o.eta) + '到貨，到了我們會通知您再來取。' : '現貨可以直接到店取貨，報訂單編號或手機就好。');
+    else if (st === '已出貨' && o.pickup) note = '已完成取貨，謝謝您！';
+    else if (st === '已付款' && o.mergeWait) note = '已確認付款。這張選了併單，會等' + esc(o.mergeWait) + '後和同期訂單一起寄出，寄出後會寄 Email 通知您。';
+    else if (st === '已付款') note = '已確認付款，商品準備中。' + (o.eta ? '預購商品' + esc(o.eta) + '（付款後開始計算），到貨就寄出。' : o.eta === '' ? '現貨約 3 個工作日內寄出。' : '現貨約 3 個工作日內寄出，預購依商品頁的預計到貨時間寄出。') + '寄出後會寄 Email 通知您。';
+    else if (st === '已出貨') note = '已經寄出' + (o.shippedAt ? '（' + esc(o.shippedAt) + '）' : '') + '！商品到店後 7-11 會傳簡訊通知您取貨，請在 7 天內取件。' +
+      (o.shipNo ? '<div class="ship-no">寄件編號 <b>' + esc(o.shipNo) + '</b><button type="button" class="pay-copy" data-track="' + esc(o.shipNo) + '">複製並查詢貨況</button></div>' +
+        '<small class="hint">會打開 7-11 貨態查詢，貼上寄件編號、輸入驗證碼就能看到包裹到哪裡。</small>' : '');
+    if (o.extra && /待付/.test(o.extra)) note = '已改成 7-11 寄送，<b>還要補運費 ' + money(parseInt(o.extra, 10) || 0) + '</b>，付款後按「我已付款」回報，我們收到就寄出。<a class="link" href="#/pay?id=' + encodeURIComponent(o.id) + '&amt=' + (parseInt(o.extra, 10) || 0) + '">看付款帳號／回報補運費</a>';
+    else if (o.extra && /已回報/.test(o.extra)) note = '已收到補運費回報，核對後就會寄出。';
+    var canShip = o.pickup && st !== '已出貨' && st !== '已取消';
+    return bar + (note ? '<div class="track-note">' + note + '</div>' : '') +
+      (canShip ? (o.phone ? '<details class="to-ship"><summary>改成 7-11 寄送</summary><form class="checkout" data-toship="' + esc(o.id) + '" novalidate><div class="two">' +
+        '<label>7-11 門市名稱<input name="storeName" maxlength="40" placeholder="例如：一中門市"></label><label>門市店號<input name="storeId" inputmode="numeric" maxlength="6" placeholder="6 位數字"></label></div>' +
+        '<p class="hint">' + (SETTINGS.shipFee ? '訂單未滿 ' + money(SETTINGS.shipFree) + ' 要補運費 ' + money(SETTINGS.shipFee) + '。' : '') + '改了就不能改回門市自取。</p>' +
+        '<button type="submit" class="btn primary block">確定改成寄送</button><p class="form-err" role="alert"></p></form></details>'
+        : '<a class="link" href="#/track?id=' + encodeURIComponent(o.id) + '">想改成 7-11 寄送？到查訂單頁改</a>') : '');
+  }
+  function bindTrackCopy(scope) {
+    if (!scope) return;
+    scope.addEventListener('submit', function (e) {
+      var fm = e.target.closest('[data-toship]'); if (!fm) return;
+      e.preventDefault();
+      var er = fm.querySelector('.form-err'), sn = fm.elements.storeName.value.trim(), si = fm.elements.storeId.value.trim();
+      if (!sn) { er.textContent = '請填 7-11 門市名稱'; return; }
+      if (!/^\d{6}$/.test(si)) { er.textContent = '門市店號是 6 位數字'; return; }
+      var f2 = document.getElementById('trackForm'), phone = f2 ? f2.elements.phone.value.replace(/[\s-]/g, '') : '';
+      var bt = fm.querySelector('button'); bt.disabled = true; bt.textContent = '送出中…';
+      memberApi({ action: 'to_ship', id: fm.dataset.toship, phone: phone, storeName: sn, storeId: si }).then(function (res) {
+        bt.disabled = false; bt.textContent = '確定改成寄送';
+        if (!res.ok) { er.textContent = res.error; return; }
+        var c = res.change;
+        fm.closest('.to-ship').outerHTML = '<div class="track-note">已改成寄到 7-11 ' + esc(sn) + '。' +
+          (c.owe ? '請補運費 <b>' + money(c.owe) + '</b>，付款後按「我已付款」回報。<a class="link" href="#/pay?id=' + encodeURIComponent(c.id) + '&amt=' + c.owe + '">看付款帳號／回報補運費</a>'
+            : c.unpaid ? '應付金額變成 <b>' + money(c.total) + '</b>（' + (c.fee ? '含運費 ' + money(c.fee) : '免運') + '），請在期限內付款。<a class="link" href="#/pay?id=' + encodeURIComponent(c.id) + '&amt=' + c.total + '">去付款</a>'
+            : '已滿免運，不用補運費，我們會照常寄出。') + '</div>';
+      }).catch(function () { bt.disabled = false; bt.textContent = '確定改成寄送'; er.textContent = '網路不穩，請再按一次'; });
+    });
+    scope.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-track]'); if (!b) return;
+      copyText(b.dataset.track, '已複製寄件編號 ' + b.dataset.track);
+      window.open(TRACK_URL, '_blank', 'noopener');
+    });
+  }
+  function viewTrack(params) {
+    var o = null; try { o = JSON.parse(sessionStorage.getItem('tingmi_last_order') || 'null'); } catch (e) { }
+    var id = params.id || (o && o.id) || '', phone = (o && o.id === id && o.phone) || (MEMBER && MEMBER.phone) || '';
+    return '<section class="section member"><h1>查訂單進度</h1>' +
+      '<p class="cart-note">輸入訂單編號和下單時填的手機，就能看到付款、出貨進度和 7-11 寄件編號。' + (MEMBER ? '' : '會員也可以在<a href="#/member"><u>會員頁</u></a>看全部訂單。') + '</p>' +
+      '<form class="checkout" id="trackForm" novalidate><div class="two">' +
+      '<label>訂單編號<input name="id" maxlength="11" placeholder="TM開頭" value="' + esc(id) + '"></label>' +
+      '<label>下單手機<input name="phone" type="tel" inputmode="numeric" maxlength="12" placeholder="09xxxxxxxx" value="' + esc(phone) + '"></label></div>' +
+      '<button type="submit" class="btn primary block" id="trackBtn">查詢</button><p class="form-err" id="trackErr" role="alert"></p></form>' +
+      '<div id="trackOut"></div>' +
+      '<p class="cart-note">忘記訂單編號？下單後的 Email 和付款資訊裡都有，或私訊官方 LINE @tingmi20。</p></section>';
+  }
+  function bindTrack() {
+    var form = document.getElementById('trackForm'), out = document.getElementById('trackOut'), err = document.getElementById('trackErr');
+    bindTrackCopy(out);
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var f = form.elements, id = f.id.value.trim().toUpperCase(), phone = f.phone.value.replace(/[\s-]/g, '');
+      if (!/^TM\d{9}$/.test(id)) { err.textContent = '訂單編號格式不對，例如 TM261215001'; return f.id.focus(); }
+      if (!/^09\d{8}$/.test(phone)) { err.textContent = '手機號碼請填下單時的 09 開頭 10 碼'; return f.phone.focus(); }
+      if (!SHEET_API) { err.textContent = offlineMsg(); return; }
+      var btn = document.getElementById('trackBtn'); btn.disabled = true; btn.textContent = '查詢中…'; err.textContent = '';
+      memberApi({ action: 'track', id: id, phone: phone }).then(function (res) {
+        btn.disabled = false; btn.textContent = '查詢';
+        if (!res.ok) { out.innerHTML = ''; err.textContent = res.error || '查詢失敗，請再試一次'; return; }
+        var o = res.order; o.phone = phone;
+        out.innerHTML = '<ul class="m-orders"><li><div class="mo-head"><b>' + esc(o.id) + '</b><span class="st-chip">' + esc(o.status) + '</span></div>' +
+          '<small>' + esc(o.date) + (o.total ? '｜應付 ' + money(o.total) : '') + (o.pickup ? '｜門市自取' : '｜取貨：7-11 ' + esc(o.store)) + '</small>' + mergeLine(o) + progressHtml(o) +
+          '<small>' + o.items.map(function (it) { return esc(it.name) + ' #' + esc(it.sku) + '｜' + esc(it.label) + '｜' + esc(it.type) + ' × ' + it.qty; }).join('<br>') + '</small>' +
+          (o.shipText && /先寄|一起寄/.test(o.shipText) ? '<small>' + esc(o.shipText) + '</small>' : '') + '</li></ul>';
+      }).catch(function () { btn.disabled = false; btn.textContent = '查詢'; err.textContent = '網路不穩，請再按一次'; });
+    });
+    if (form.elements.id.value && form.elements.phone.value) form.dispatchEvent(new Event('submit', { cancelable: true }));
+  }
+
+  // ---------- 員工代客下單（tingmi.tw/#/staff，不在選單上；密碼在試算表「設定」） ----------
+  var STAFF_KEY = 'tingmi_staff';
+  function staffAuth() { try { return JSON.parse(localStorage.getItem(STAFF_KEY) || 'null'); } catch (e) { return null; } }
+  function viewStaffOrder() {
+    var a = staffAuth();
+    if (!a) return '<section class="section member"><h1>代客下單</h1><p class="cart-note">員工專用。輸入你的名字和店主給的密碼。</p>' +
+      '<form class="checkout" id="sLogin" novalidate><label>你的名字<input name="who" maxlength="10" placeholder="例如：小魚"></label>' +
+      '<label>密碼<input name="pass" type="password" autocomplete="current-password"></label>' +
+      '<button type="submit" class="btn primary block">進入</button><p class="form-err" id="sErr" role="alert"></p></form></section>';
+    return '<section class="section member"><div class="section-head"><h1>代客下單</h1><button type="button" class="link" id="sOut">' + esc(a.who) + '・登出</button></div>' +
+      '<p class="cart-note">客人在 LINE 結單時填這裡：先選哪位主播的客人，再填她賣出的商品。同一位客人在兩位主播都有喊單，按「＋ 併單」再加一區。最後成立一張訂單，運費一起算，業績照每件分給各自的主播。</p>' +
+      '<form class="checkout" id="sForm" novalidate>' +
+      '<div id="sGroups"></div><button type="button" class="btn ghost block" id="sMerge">＋ 併單（另一位主播）</button>' +
+      '<datalist id="sSkus">' + visible().map(function (p) { return '<option value="' + esc(p.sku) + '">' + esc(p.name) + '</option>'; }).join('') + '</datalist>' +
+      '<label>優惠碼（選填）<input name="coupon" maxlength="20" autocapitalize="characters"></label>' +
+      '<fieldset class="ship"><legend>現貨和預購一起買時怎麼寄（只有兩種都有才會用到）</legend>' +
+      '<label><input type="radio" name="ship" value="together" checked> 一起寄：等預購到貨同一箱寄（不加運費）</label>' +
+      '<label><input type="radio" name="ship" value="separate"> 分開寄：現貨先寄，加收運費 ' + money(SETTINGS.splitFee) + '</label></fieldset>' +
+      '<fieldset class="ship"><legend>取貨方式</legend><label><input type="radio" name="pickup" value="711" checked> 7-11 取貨</label>' +
+      '<label><input type="radio" name="pickup" value="store"> 門市自取（免運，一樣要先付款）</label></fieldset>' +
+      mergeBox(true) +
+      '<h3>客人資料</h3>' +
+      '<div class="two"><label>收件人姓名<input name="name" maxlength="30"></label>' +
+      '<label>手機<input name="phone" type="tel" inputmode="numeric" maxlength="12" placeholder="09xxxxxxxx"></label></div>' +
+      '<div class="two"><label>7-11 門市名稱<input name="storeName" maxlength="40"></label>' +
+      '<label>門市店號<input name="storeId" inputmode="numeric" maxlength="6" placeholder="6 位數字"></label></div>' +
+      '<label>Email（選填，有填會寄付款資訊和出貨通知）<input name="email" type="email" inputmode="email" maxlength="80"></label>' +
+      '<label>備註（選填）<input name="note" maxlength="300"></label>' +
+            '<button type="submit" class="btn primary block" id="sBtn">成立訂單</button><p class="form-err" id="sErr" role="alert"></p></form>' +
+      '<div id="sOutBox"></div></section>';
+  }
+  function bindStaffOrder() {
+    var err = document.getElementById('sErr');
+    var lf = document.getElementById('sLogin');
+    if (lf) {
+      lf.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var who = lf.elements.who.value.trim(), pass = lf.elements.pass.value;
+        if (!who || !pass) { err.textContent = '請填名字和密碼'; return; }
+        memberApi({ action: 'staff_check', staffName: who, pass: pass }).then(function (res) {
+          if (!res.ok) { err.textContent = res.error; return; }
+          localStorage.setItem(STAFF_KEY, JSON.stringify({ who: who, pass: pass })); route();
+        }).catch(function () { err.textContent = '網路不穩，請再按一次'; });
+      });
+      return;
+    }
+    var a = staffAuth(), form = document.getElementById('sForm'), groups = document.getElementById('sGroups');
+    document.getElementById('sOut').addEventListener('click', function () { localStorage.removeItem(STAFF_KEY); route(); });
+    var staffOpts = Object.keys(STAFF).map(function (k) { return '<option>' + esc(STAFF[k]) + '</option>'; }).join('');
+    function addRow(box) {
+      var d = document.createElement('div'); d.className = 's-item';
+      d.innerHTML = '<input class="s-sku" list="sSkus" placeholder="貨號" maxlength="20" autocapitalize="characters"><select class="s-label"><option value="">先填貨號</option></select>' +
+        '<input class="s-qty" type="number" min="1" max="20" value="1" inputmode="numeric"><button type="button" class="link s-del" aria-label="刪除">✕</button><small class="s-info"></small>';
+      box.appendChild(d);
+    }
+    function addGroup() {
+      var g = document.createElement('div'); g.className = 's-group';
+      var n = groups.children.length + 1;
+      g.innerHTML = '<div class="s-ghead"><b>' + (n === 1 ? '第 1 位主播' : '併單：第 ' + n + ' 位主播') + '</b>' + (n > 1 ? '<button type="button" class="link s-gdel">移除這區</button>' : '') + '</div>' +
+        '<div class="two"><label>哪位主播的客人<select class="s-ref"><option value="">請選擇</option>' + staffOpts + '<option value="-">不算主播（門市／一般）</option></select></label>' +
+        '<label class="agree" style="align-self:end"><input type="checkbox" class="s-live"> <span>用直播價（她今天直播、有直播價的商品）</span></label></div>' +
+        '<div class="s-items"></div><button type="button" class="btn ghost block s-addrow">＋ 再加一件</button>';
+      groups.appendChild(g);
+      addRow(g.querySelector('.s-items'));
+      return g;
+    }
+    function fill(row) {
+      var p = bySku(row.querySelector('.s-sku').value.trim()), sel = row.querySelector('.s-label'), info = row.querySelector('.s-info');
+      if (!p) { sel.innerHTML = '<option value="">找不到這個貨號</option>'; info.textContent = ''; row.dataset.sku = ''; return; }
+      if (row.dataset.sku === p.sku) return; // 同一個貨號不要重建，免得選好的規格被清掉
+      row.dataset.sku = p.sku;
+      sel.innerHTML = '<option value="">選規格</option>' + p.variants.map(function (v) {
+        var s = vStatus(p, v); if (s.mode === 'off') return '';
+        return '<option value="' + esc(v.label) + '"' + (s.mode === 'soldout' ? ' disabled' : '') + '>' + esc(v.label) + '（' + (s.mode === 'stock' ? '現貨 ' + s.qty : s.mode === 'soldout' ? '售完' : '預購') + '）</option>';
+      }).join('');
+      info.textContent = p.name + '｜' + money(p.price) + (p.livePrice ? '｜直播價 ' + money(p.livePrice) : '');
+    }
+    groups.addEventListener('change', function (e) { if (e.target.classList.contains('s-sku')) fill(e.target.closest('.s-item')); });
+    groups.addEventListener('input', function (e) { if (e.target.classList.contains('s-sku') && bySku(e.target.value.trim())) fill(e.target.closest('.s-item')); });
+    groups.addEventListener('click', function (e) {
+      var t = e.target;
+      if (t.classList.contains('s-addrow')) addRow(t.closest('.s-group').querySelector('.s-items'));
+      else if (t.classList.contains('s-del')) { var box = t.closest('.s-items'); if (box.children.length > 1) t.closest('.s-item').remove(); }
+      else if (t.classList.contains('s-gdel')) t.closest('.s-group').remove();
+    });
+    document.getElementById('sMerge').addEventListener('click', function () { addGroup().querySelector('.s-ref').focus(); });
+    addGroup();
+    var reqId = '';
+    form.addEventListener('input', function () { reqId = ''; });
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var f = form.elements, items = [], bad = '', refs = [];
+      [].forEach.call(groups.children, function (g, gi) {
+        var refSel = g.querySelector('.s-ref').value, live = g.querySelector('.s-live').checked, count = 0;
+        [].forEach.call(g.querySelectorAll('.s-item'), function (row) {
+          var sku = row.querySelector('.s-sku').value.trim(), label = row.querySelector('.s-label').value, qty = +row.querySelector('.s-qty').value;
+          if (!sku) return;
+          var p = bySku(sku);
+          if (!p) bad = bad || '找不到貨號 ' + sku;
+          else if (!label) bad = bad || '#' + p.sku + ' 還沒選規格';
+          else { items.push({ sku: p.sku, label: label, qty: qty, ref: refSel === '-' ? '' : refSel, live: live }); count++; }
+        });
+        if (count && !refSel) bad = bad || '第 ' + (gi + 1) + ' 區還沒選是哪位主播的客人';
+        if (count && refSel && refSel !== '-' && refs.indexOf(refSel) < 0) refs.push(refSel);
+      });
+      var c = { name: f.name.value.trim(), phone: f.phone.value.replace(/[\s-]/g, ''), storeName: f.storeName.value.trim(), storeId: f.storeId.value.trim(), email: f.email.value.trim(), note: f.note.value.trim() };
+      if (!bad && !items.length) bad = '請至少填一件商品';
+      if (!bad && !c.name) bad = '請填收件人姓名';
+      if (!bad && !/^09\d{8}$/.test(c.phone)) bad = '手機請填 09 開頭 10 碼';
+      var pickup = f.pickup.value === 'store';
+      if (!bad && !pickup && !c.storeName) bad = '請填 7-11 門市名稱（門市自取可以空白）';
+      if (!bad && !pickup && !/^\d{6}$/.test(c.storeId)) bad = '7-11 門市店號是 6 位數字';
+      if (!bad && !pickup && document.getElementById('mergeBox') && !f.merge.value) bad = '請選客人要不要併單';
+      if (bad) { err.textContent = bad; return; }
+      if (!reqId) reqId = 'S' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      var btn = document.getElementById('sBtn'); btn.disabled = true; btn.textContent = '送出中…'; err.textContent = '';
+      memberApi({ action: 'staff_order', staffName: a.who, pass: a.pass, requestId: reqId, customer: c, items: items, ref: refs.join('、'), perItem: true, pickup: pickup ? 'store' : '', merge: !pickup && f.merge ? f.merge.value : '', coupon: f.coupon.value.trim().toUpperCase(), shipTogether: pickup ? 'together' : f.ship.value })
+        .then(function (res) {
+          btn.disabled = false; btn.textContent = '成立訂單';
+          if (!res.ok) { err.textContent = res.error; if (/密碼/.test(res.error || '')) localStorage.removeItem(STAFF_KEY); return; }
+          var r = res.staff;
+          document.getElementById('sOutBox').innerHTML = '<div class="pay-ok"><div class="done-mark" aria-hidden="true">✓</div><h3>訂單 ' + esc(r.order.id) + ' 已成立</h3>' +
+            '<p>應付 <b>' + money(r.order.grand) + '</b>' + '（運費 ' + shipText(r.order.shipping, r.order.merged) + '）' + (r.order.merged ? '，已和 ' + esc(r.order.merged.with.join('、')) + ' 併單' : '') + (r.mailed ? '，付款資訊也寄到客人 Email 了' : '') + '。把下面這段貼給客人：</p>' +
+            '<pre class="order-msg" id="sText">' + esc(r.text) + '</pre><button type="button" class="btn primary block" id="sCopy">複製，貼到 LINE</button>' +
+            '<button type="button" class="btn ghost block" id="sNext" style="margin-top:8px">下一位客人</button></div>';
+          form.hidden = true;
+          document.getElementById('sCopy').addEventListener('click', function () { copyText(r.text, '已複製，貼到客人的 LINE 對話'); });
+          document.getElementById('sNext').addEventListener('click', function () { route(); window.scrollTo(0, 0); });
+          loadInventory();
+        }).catch(function () { btn.disabled = false; btn.textContent = '成立訂單'; err.textContent = '網路不穩，請再按一次（不會重複下單）'; });
+    });
+  }
+
   // ---------- 會員（Email 驗證碼登入，不設密碼） ----------
   var MEMBER = null;
   try { MEMBER = JSON.parse(localStorage.getItem('tingmi_member') || 'null'); if (MEMBER && !(MEMBER.exp > Date.now())) MEMBER = null; } catch (e) { }
@@ -919,7 +1239,7 @@
         memberApi(body).then(function (res) {
           btn.disabled = false; btn.textContent = '登入';
           if (!res.ok) return show(res.error);
-          setMember(res.member); route();
+          setMember(res.member); var back = sessionStorage.getItem('tingmi_back'); sessionStorage.removeItem('tingmi_back'); if (back) location.hash = back; else route();
         }).catch(function () { btn.disabled = false; btn.textContent = '登入'; show('網路不穩，請再按一次'); });
       });
       return;
@@ -953,15 +1273,15 @@
       var os = res.member.orders || [];
       box.innerHTML = os.length ? '<ul class="m-orders">' + os.map(function (o) {
         return '<li><div class="mo-head"><b>' + esc(o.id) + '</b><span class="st-chip">' + esc(ST_ZH[o.status] || o.status) + '</span></div>' +
-          '<small>' + esc(o.date) + '｜應付 ' + money(o.total) + '</small><small>' + o.items.map(esc).join('<br>') + '</small>' +
-          (o.status === '待付款' ? '<a class="link" href="#/pay?id=' + encodeURIComponent(o.id) + '">去付款回報</a>' : '') + '</li>';
+          '<small>' + esc(o.date) + '｜應付 ' + money(o.total) + '</small>' + mergeLine(o) + progressHtml(o) + '<small>' + o.items.map(esc).join('<br>') + '</small>' + '</li>';
       }).join('') + '</ul>' : '<p class="cart-note">還沒有訂單。用這個 Email 下單後，訂單會出現在這裡。</p>';
+      bindTrackCopy(box);
     }).catch(function () { var box = document.getElementById('mOrders'); if (box) box.innerHTML = '<p class="cart-note">網路不穩，請重新整理</p>'; });
   }
   function viewPay(params) {
     var o = null; try { o = JSON.parse(sessionStorage.getItem('tingmi_last_order') || 'null'); } catch (e) { }
     var id = params.id || (o && o.id) || '', phone = (o && o.id === id && o.phone) || '';
-    var amount = o && o.id === id ? (o.grand != null ? o.grand : o.total) : '';
+    var amount = o && o.id === id ? (o.grand != null ? o.grand : o.total) : (/^\d{1,7}$/.test(params.amt || '') ? +params.amt : '');
     return '<div class="section"><div class="section-head"><h2>付款回報<span class="en">Payment</span></h2></div></div>' +
       '<div class="done" style="padding-top:0">' + payInfo(amount) + payForm(id, phone, amount) + '</div>';
   }
@@ -995,6 +1315,30 @@
       '</ol><p class="hint">應付金額以送出訂單後頁面顯示、也就是後台計算的金額為準。</p></div>';
   }
   var INFO = {
+    faq: { t: '常見問題', h: function () {
+      var qa = [
+        ['我的衣服到哪了？', '到<a href="#/track"><u>查訂單</u></a>輸入訂單編號和下單手機，就能看到「已下單 → 已付款 → 已出貨」進度；寄出後會顯示 7-11 寄件編號，點一下就能查貨況。會員也可以在<a href="#/member"><u>會員頁</u></a>看。包裹到店時 7-11 會傳簡訊通知您。'],
+        ['什麼時候會到？', '現貨確認付款後約 3 個工作日寄出。預購商品的預計到貨時間寫在每件商品頁（「預購」那一欄），從付款後開始計算，到貨後就寄出。'],
+        ['我該穿哪個尺寸？', '商品頁「尺寸表與模特兒試穿」有每個尺寸的公分數，也有模特兒的身高體重和試穿尺寸（' + esc(String(SETTINGS.models || '').replace(/[｜|]/g, '、')) + '）。還是不確定，私訊官方 LINE 告訴我們身高體重，幫您挑。'],
+        ['怎麼付款？', '下單後頁面會顯示帳號：網銀／ATM 轉帳、無卡匯款、LINE Pay。請在' + esc(SETTINGS.payDeadlineText) + '付款，付款後按「我已付款」回報。找不到付款頁？到<a href="#/pay"><u>付款回報</u></a>。'],
+        ['付款後多久會確認？', '店家在營業時間（14:00～22:00）核對入帳，確認後訂單會變成「已付款」。'],
+        ['忘記付款會怎樣？', '下單 12 小時後還沒付款會寄 Email 提醒；超過付款期限，系統會自動取消訂單。'],
+        ['直播價怎麼買？', '從主播的直播連結進來、直播時段內，直播商品會顯示直播價。直播價要先<a href="#/member"><u>登入會員</u></a>才能結帳；同一個顏色、尺寸每人限購 ' + liveLimit() + ' 件，包色（不同顏色）不受影響。直播價訂單請在 ' + esc(String(SETTINGS.liveDue || '隔日12:00').replace(/(\D)(\d)/, '$1 $2')) + ' 前付款，可以看完整場再一起付。'],
+        ['可以到門市自取嗎？', '可以，結帳時選「門市自取（免運）」：' + PICKUP_ADDR + '。一樣要先線上付款才幫您保留，保留 ' + (SETTINGS.pickupDays || 7) + ' 天，到店報訂單編號或手機取貨。想到店才付款，歡迎直接來店裡買（現場有貨就能帶走）。臨時不能來，可以在<a href="#/track"><u>查訂單</u></a>改成 7-11 寄送，未滿 ' + money(SETTINGS.shipFree) + ' 要補運費。'],
+        ['運費多少？可以貨到付款嗎？', '7-11 店到店，' + shipRule() + '。' + (SETTINGS.cod ? '也可以 7-11 取貨付款。' : '目前不提供貨到付款，需先付款。')],
+        ['分幾天下單可以併單嗎？運費怎麼算？', mergeText() ? mergeText() + '結帳時選「要併單」的訂單（同一支手機），會等這期結束後一起寄出。運費合併計算：同一期合計滿 ' + money(SETTINGS.shipFree) + ' 免運，前一張付過的運費會在後面那張直接扣回；合計沒滿也只收一次運費。選「不併單」就是付款後直接出貨、運費各算。' : '目前每張訂單分開寄、分開算運費。'],
+        ['現貨和預購一起買怎麼寄？', '結帳時可以選：一起寄（等預購到貨，同一箱寄出，不加運費），或分開寄（現貨先寄，預購到貨再寄第二箱，加收運費 ' + money(SETTINGS.splitFee) + '，滿額免運也會加收）。'],
+        ['現貨賣完了還能買嗎？', '有些款現貨賣完會自動改成預購，頁面會顯示「預購」和預計到貨時間，一樣可以下單。顯示「售完」的款可以按「補貨時通知我」。'],
+        ['預購可以取消嗎？', '預購付款後會馬上向廠商叫貨，<b>付款後無法取消</b>。收到商品後一樣有 7 天鑑賞期。'],
+        ['可以換尺寸或顏色嗎？', '收到商品 7 天內可以換一次（要有庫存），寄回和寄出運費由客人負擔。商品需吊牌完整、未穿洗、無異味。詳見<a href="#/info/returns"><u>退換貨說明</u></a>。'],
+        ['可以退貨嗎？多久退款？', '收到 7 天內可以退貨，寄回運費由客人負擔。收到退貨確認無誤後，7 個工作天內退款。瑕疵或寄錯由店家負擔運費。'],
+        ['想改門市、合併訂單或加購？', '出貨前私訊官方 LINE @tingmi20，告訴我們訂單編號。'],
+        ['忘記訂單編號？', '下單完成頁、付款資訊和 Email 裡都有；會員登入後在會員頁也看得到。']
+      ];
+      return '<p>大部分問題這裡都有答案，找不到再私訊官方 LINE @tingmi20。</p>' + qa.map(function (x) {
+        return '<details class="faq"><summary>' + x[0] + '</summary><p>' + x[1] + '</p></details>';
+      }).join('');
+    } },
     shopping: { t: '購物須知', h: function () {
       return '<h2>如何下單</h2><p>在官網把商品加入購物車，填寫收件資料（7-11 門市）後送出。也可以私訊官方 LINE @tingmi20 下單。</p>' +
         flowBox() +
@@ -1005,13 +1349,14 @@
     } },
     shipping: { t: '配送與運費', h: function () {
       return '<h2>配送方式</h2><p>7-11 店到店，請在結帳時填寫門市名稱與 6 位數店號。</p>' +
-        '<h2>運費</h2><p>' + shipRule() + '（以商品合計計算）。</p>' +
+        '<h2>運費</h2><p>' + shipRule() + '（以折扣後的商品合計計算）。</p>' +
+        (mergeText() ? '<h2>併單</h2><p>' + mergeText() + '結帳時選「要併單」，同一支手機在同一期的訂單會等這期結束一起寄，運費合併計算，前一張付過的運費會在後面那張扣回。選「不併單」就付款後直接出貨、運費各算。</p>' : '') +
         '<h2>出貨時間</h2><ul><li>現貨：確認入帳後約 3 個工作日出貨。</li><li>預購：約 7～30 天，依廠商到貨時間。</li>' +
-        '<li>現貨和預購一起買，可以選「等預購到齊一起寄」或「現貨先寄」。分兩次寄時，第二次的運費由客服確認。</li></ul>' +
+        '<li>現貨和預購一起買，可以選「一起寄」（等預購到貨，不加運費）或「分開寄」（現貨先寄，加收運費 ' + money(SETTINGS.splitFee) + '）。</li></ul>' +
         '<h2>取貨</h2><p>到店後請在 7 天內取貨，取貨需核對姓名。</p>';
     } },
     preorder: { t: '預購說明', h: function () {
-      return '<p>標示「預購」的商品需向廠商叫貨，付款後約 7～30 天到貨出貨，實際時間依廠商出貨狀況。若遇缺貨或延遲，我們會私訊通知您；若廠商確定缺貨無法出貨，將全額退款。</p>' +
+      return '<p>標示「預購」的商品需向廠商叫貨，付款後依商品頁寫的「預計到貨」時間出貨（一般約 7～30 天），實際時間依廠商出貨狀況。若遇缺貨或延遲，我們會私訊通知您；若廠商確定缺貨無法出貨，將全額退款。</p>' +
         '<h2>付款後取消</h2><p>預購商品付款後即向廠商叫貨，<b>付款後無法取消訂單</b>。收到商品後一樣享有 7 天猶豫期，可依<a href="#/info/returns"><u>退換貨說明</u></a>辦理。</p>' +
         '<h2>逾期未付款</h2><p>下單 12 小時後還沒付款，會寄 Email 提醒一次；超過付款期限仍未付款，系統會自動取消訂單。</p>';
     } },
@@ -1094,6 +1439,10 @@
       bindPay();
     } else if (parts[0] === 'member') {
       tab = 'member'; app.innerHTML = viewMember(); bindMember(); title = '會員｜TingMi 庭秘';
+    } else if (parts[0] === 'track') {
+      tab = ''; app.innerHTML = viewTrack(params); bindTrack(); title = '查訂單｜TingMi 庭秘';
+    } else if (parts[0] === 'staff') {
+      tab = ''; app.innerHTML = viewStaffOrder(); bindStaffOrder(); title = '代客下單｜TingMi 庭秘';
     } else if (parts[0] === 'pay') {
       tab = 'cart'; app.innerHTML = viewPay(params); bindPay(); title = '付款回報｜TingMi 庭秘';
     } else if (parts[0] === 'info' && INFO[parts[1]]) {
@@ -1139,13 +1488,14 @@
       if (REF && sp.refPrice > 0 && sp.refPrice < price) { listPrice = listPrice || price; price = sp.refPrice; tag = REF.name + ' 推薦價'; }
       if (LIVE && lv && lv.price > 0 && lv.price < price && liveOn()) { listPrice = listPrice || price; price = lv.price; tag = '直播價'; }
       return { sku: sp.sku, name: sp.name, category: sp.category, price: price, priceTag: tag, listPrice: listPrice,
-        isLive: !!lv, liveNo: lv ? lv.no || 0 : 0, livePrice: lv ? lv.price || 0 : 0, desc: sp.desc || '', by: sp.by || [], cover: hp && hp.length ? 1 : sp.cover || 1, colors: colors, sizes: sizes, variants: variants, photos: photos };
+        isLive: !!lv, liveNo: lv ? lv.no || 0 : 0, livePrice: lv ? lv.price || 0 : 0, desc: sp.desc || '', eta: sp.eta || '', sizeChart: sp.sizeChart || '', fit: sp.fit || '', by: sp.by || [], cover: hp && hp.length ? 1 : sp.cover || 1, colors: colors, sizes: sizes, variants: variants, photos: photos };
     });
     INV = inv;
     var rs = res.settings || {};
     SETTINGS = { acceptOrders: rs.acceptOrders !== false, cod: !!rs.cod,
       shipFree: typeof rs.shipFree === 'number' ? rs.shipFree : 2000, shipFee: typeof rs.shipFee === 'number' ? rs.shipFee : 60,
-      payDeadlineText: rs.payDeadlineText || '下單後 24 小時內', welcomeOff: rs.welcomeOff || 0, welcomeMin: rs.welcomeMin || 0, bdayOff: rs.bdayOff || 0 };
+      payDeadlineText: rs.payDeadlineText || '下單後 24 小時內', splitFee: typeof rs.splitFee === 'number' ? rs.splitFee : 60, pickupDays: rs.pickupDays || 7, liveLimit: typeof rs.liveLimit === 'number' ? rs.liveLimit : 2, liveDue: rs.liveDue || '隔日12:00', welcomeOff: rs.welcomeOff || 0, welcomeMin: rs.welcomeMin || 0, bdayOff: rs.bdayOff || 0,
+      preorderEta: rs.preorderEta || '約 7～30 天', models: rs.models || MODELS_DEFAULT, mergeGroups: Array.isArray(rs.mergeGroups) ? rs.mergeGroups : [] };
     PROMOS = Array.isArray(res.promos) ? res.promos : [];
     demoApplied = false;
     ONLINE = true;
