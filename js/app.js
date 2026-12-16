@@ -628,7 +628,9 @@
       '<div class="cart-sum sub"><span>商品合計</span><b>' + money(total) + '</b></div>' +
       discountRows(pr) +
       '<div class="cart-sum sub"><span>運費（7-11 店到店）</span><b>' + (ship ? money(ship) : '免運') + '</b></div>' +
-      '<div class="cart-sum"><span>應付金額</span><b>' + money(pr.grand) + '</b></div>' +
+      '<div id="creditRow"></div>' +
+      '<div class="cart-sum"><span>應付金額</span><b id="cartGrand" data-grand="' + pr.grand + '" data-goods="' + (total - pr.discount) + '" data-total="' + total + '">' + money(pr.grand) + '</b></div>' +
+      '<div id="creditBox">' + (MEMBER ? '' : '<p class="cart-note">有購物金嗎？<a href="#/member" id="creditLogin"><u>登入會員</u></a>後可以在這裡折抵。</p>') + '</div>' +
       (pr.next ? '<p class="cart-note free">' + esc(pr.next) + '</p>' : '') +
       (ship ? '<p class="cart-note free">再買 ' + money(SETTINGS.shipFree - (total - pr.discount)) + ' 就免運（折扣後滿 ' + money(SETTINGS.shipFree) + ' 免運）</p>' : '') +
       (curPeriod() ? '<p class="cart-note">' + mergeText() + '結帳時可以選「要併單」：同一期、同一支手機選了併單的訂單會等這期結束一起寄，運費合併計算。送出後會顯示實際運費。</p>' : '') +
@@ -679,7 +681,40 @@
       (over.length ? '<small class="warn">' + over.map(function (l) { return '#' + esc(l.p.sku) + ' ' + esc(l.v.label); }).join('、') + ' 超過限購，請調整數量</small>' : '') +
       '</div>';
   }
+  // ---------- 購物金：登入會員後查餘額，勾選才折抵（抵商品金額，運費照付） ----------
+  var CREDIT = null, USE_CREDIT = false;
+  // 有「最低消費」的那筆購物金，要商品合計滿才能用
+  function creditUsable(c, total) { return (c.parts || [{ bal: c.balance, min: 0 }]).reduce(function (n, x) { return n + (x.min <= total ? x.bal : 0); }, 0); }
+  function creditLocked(c, total) { return (c.parts || []).filter(function (x) { return x.min > total; }); }
+  function creditUse() {
+    var g = document.getElementById('cartGrand'); if (!g || !CREDIT || !USE_CREDIT) return 0;
+    return Math.max(0, Math.min(creditUsable(CREDIT, +g.dataset.total), +g.dataset.goods));
+  }
+  function paintCredit() {
+    var g = document.getElementById('cartGrand'), row = document.getElementById('creditRow'), box = document.getElementById('creditBox');
+    if (!g || !box) return;
+    if (!CREDIT || !(CREDIT.balance > 0)) { if (MEMBER && CREDIT) box.innerHTML = ''; return; }
+    var use = creditUse(), tot = +g.dataset.total, can = creditUsable(CREDIT, tot), lk = creditLocked(CREDIT, tot);
+    var lockText = lk.map(function (x) { return money(x.bal) + ' 要商品合計滿 ' + money(x.min) + ' 才能用'; }).join('、');
+    box.innerHTML = (can > 0 ? '<label class="agree credit-box"><input type="checkbox" id="creditChk"' + (USE_CREDIT ? ' checked' : '') + '> <span>使用購物金（這張可用 <b>' + money(can) + '</b>' +
+      (CREDIT.expire ? '，其中 ' + money(CREDIT.expireAmount) + ' 在 ' + esc(CREDIT.expire) + ' 到期' : '') + '）。可以抵商品金額，運費照付。</span></label>' : '') +
+      (lockText ? '<p class="cart-note">你還有購物金 ' + esc(lockText) + '。</p>' : '');
+    row.innerHTML = use ? '<div class="cart-sum sub disc"><span>購物金折抵</span><b>-' + money(use) + '</b></div>' : '';
+    g.textContent = money(+g.dataset.grand - use);
+    var chk = document.getElementById('creditChk'); if (chk) chk.addEventListener('change', function (e) { USE_CREDIT = e.target.checked; paintCredit(); });
+  }
+  function loadCredit() {
+    var cl = document.getElementById('creditLogin');
+    if (cl) cl.addEventListener('click', function () { sessionStorage.setItem('tingmi_back', '#/cart'); });
+    if (!MEMBER || !SHEET_API || DEMO) return;
+    if (CREDIT && CREDIT.token === MEMBER.token && Date.now() - CREDIT.at < 60000) return paintCredit();
+    memberApi({ action: 'credit', token: MEMBER.token }).then(function (res) {
+      if (!res.ok) return;
+      CREDIT = res.credit; CREDIT.token = MEMBER.token; CREDIT.at = Date.now(); paintCredit();
+    }).catch(function () { });
+  }
   function bindCart() {
+    loadCredit();
     var ll = document.getElementById('liveLogin');
     if (ll) ll.addEventListener('click', function () { sessionStorage.setItem('tingmi_back', '#/cart'); });
     var lines = cartLines();
@@ -773,14 +808,14 @@
           customer: { name: f.name.value.trim(), phone: phone, storeName: f.storeName.value.trim(), storeId: f.storeId.value.trim(), email: f.email.value.trim(), note: f.note.value.trim() },
           ref: REF ? REF.name : '', live: LIVE, token: MEMBER ? MEMBER.token : '',
           pickup: pickup ? 'store' : '', merge: mbx && !mbx.hidden ? f.merge.value : '', shipTogether: f.ship && !pickup ? f.ship.value : 'together', payment: f.payment.value || 'transfer', agree: true, requestId: reqId,
-          coupon: COUPON ? COUPON.code : ''
+          coupon: COUPON ? COUPON.code : '', useCredit: creditUse() > 0
         })
       }).then(function (r) { return r.json(); }).then(function (res) {
         if (!res.ok) { btn.disabled = false; btn.textContent = '送出訂單'; show(res.error || '送出失敗，請再試一次'); return loadInventory().then(function () { }); }
         res.order.phone = phone; // 只存在客人自己的瀏覽器，給「我已付款」帶入
         sessionStorage.setItem('tingmi_last_order', JSON.stringify(res.order));
         sessionStorage.removeItem('tingmi_req');
-        setCoupon(null);
+        setCoupon(null); CREDIT = null; USE_CREDIT = false;
         cartSave([]);
         loadInventory().then(function () { location.hash = '#/done/' + res.order.id; });
       }).catch(function () {
@@ -797,8 +832,9 @@
     }).join('\n') + (o.discount ? '\n折扣：-' + money(o.discount) : '') + '\n應付金額：' + money(o.grand != null ? o.grand : o.total) + (o.shipping > 0 ? '（含運費 ' + money(o.shipping) + '）' : '') + (o.merged ? '\n和 ' + o.merged.with.join('、') + ' 併單，同一箱寄出' : '');
     return '<div class="done"><div class="done-mark" aria-hidden="true">✓</div><h1>訂單已送出</h1>' +
       '<p>訂單編號 <b class="oid">' + esc(o.id) + '</b></p>' +
+      (o.grand != null && o.grand <= 0 && o.credit ? '<p class="status-line">目前狀態：<b class="st-chip">已付款</b></p><p class="cart-note">這張已用購物金全額折抵，不用再付款，我們會盡快安排。</p>' :
       '<p class="status-line">目前狀態：<b class="st-chip">待付款</b>' + (o.deadline ? '　付款期限：<b>' + esc(o.deadline) + '</b>' : '') + '</p>' +
-      '<p class="cart-note">商品已為您保留，請在期限內付款並回報；逾期未付款，訂單不成立。應付金額以本頁與後台計算為準。</p>' +
+      '<p class="cart-note">商品已為您保留，請在期限內付款並回報；逾期未付款，訂單不成立。應付金額以本頁與後台計算為準。</p>') +
       '<ul class="done-list">' + o.items.map(function (it) {
         return '<li><span>' + esc(it.name) + ' #' + esc(it.sku) + '<br><small>' + esc(it.label) + '｜' + (it.type === 'stock' ? '現貨' : '預購') + '｜× ' + it.qty + '</small></span><b>' + money(it.subtotal) + '</b></li>';
       }).join('') + '</ul>' +
@@ -811,8 +847,8 @@
         '<div class="cart-sum"><span>應付金額</span><b>' + money(o.grand) + '</b></div>' : '') +
       (o.mixed ? '<p class="cart-note">寄送方式：' + (o.shipTogether ? '一起寄（等預購到貨，同一箱寄出）' : '分開寄（現貨先寄，預購到貨再寄第二箱，運費已含加收 ' + money(o.splitFee || SETTINGS.splitFee) + '）') + '</p>' : '') +
       (o.mergeOpt === 'yes' ? '' : '<p class="cart-note">現貨約 3 個工作日出貨' + (o.items.some(function (it) { return it.type !== 'stock'; }) ? '，預購' + esc(o.items.filter(function (it) { return it.type !== 'stock'; }).map(function (it) { return etaOf(bySku(it.sku)); }).filter(function (x, i, a) { return a.indexOf(x) === i; }).join('、')) + '（付款後開始計算）' : '') + '。</p>') +
-      payInfo(o.grand != null ? o.grand : o.total) +
-      payForm(o.id, o.phone || '', o.grand != null ? o.grand : o.total) +
+      (o.grand != null && o.grand <= 0 && o.credit ? '' : payInfo(o.grand != null ? o.grand : o.total) +
+      payForm(o.id, o.phone || '', o.grand != null ? o.grand : o.total)) +
       '<a class="btn ghost block" href="#/track?id=' + encodeURIComponent(o.id) + '" style="margin-top:14px">之後查訂單進度</a>' +
       '<button type="button" class="btn ghost block" id="doneLine" style="margin-top:8px">有問題？傳訂單給官方 LINE</button>' +
       '<a class="btn ghost block" href="#/shop" style="margin-top:8px">繼續逛逛</a></div>' +
@@ -1039,6 +1075,7 @@
       '<h3>客人資料</h3>' +
       '<div class="two"><label>收件人姓名<input name="name" maxlength="30"></label>' +
       '<label>手機<input name="phone" type="tel" inputmode="numeric" maxlength="12" placeholder="09xxxxxxxx"></label></div>' +
+      '<div id="sCredit"></div>' +
       '<div class="two"><label>7-11 門市名稱<input name="storeName" maxlength="40"></label>' +
       '<label>門市店號<input name="storeId" inputmode="numeric" maxlength="6" placeholder="6 位數字"></label></div>' +
       '<label>Email（選填，有填會寄付款資訊和出貨通知）<input name="email" type="email" inputmode="email" maxlength="80"></label>' +
@@ -1106,6 +1143,25 @@
     addGroup();
     var reqId = '';
     form.addEventListener('input', function () { reqId = ''; });
+    // 購物金：填好客人手機就查餘額，有的話顯示勾選框（抵商品金額，運費照付）
+    var credPhone = '';
+    function checkCredit() {
+      var ph = form.elements.phone.value.replace(/[\s-]/g, ''), box = document.getElementById('sCredit');
+      if (ph === credPhone) return; credPhone = ph; box.innerHTML = '';
+      if (!/^09\d{8}$/.test(ph)) return;
+      box.innerHTML = '<small class="muted">查購物金中…</small>';
+      memberApi({ action: 'staff_credit', staffName: a.who, pass: a.pass, phone: ph }).then(function (res) {
+        if (credPhone !== ph) return;
+        var c = res.ok && res.credit;
+        var lk = c ? (c.parts || []).filter(function (x) { return x.min > 0; }) : [];
+        box.innerHTML = c && c.balance > 0 ? '<div class="merge-note">這位客人有購物金 <b>' + money(c.balance) + '</b>' + (c.name ? '（登記名字：' + esc(c.name) + '）' : '') +
+          (c.expire ? '，其中 ' + money(c.expireAmount) + ' 在 ' + esc(c.expire) + ' 到期' : '') +
+          (lk.length ? '。其中 ' + lk.map(function (x) { return money(x.bal) + ' 要商品合計滿 ' + money(x.min); }).join('、') + ' 才能用' : '') + '。</div>' +
+          '<label>這張要扣多少購物金（不扣就空白；最多抵到商品金額 0 元，運費照付）<input name="creditAmount" type="number" min="1" max="' + c.balance + '" inputmode="numeric" placeholder="例如 300"></label>' : res.ok ? '<small class="muted">這支手機沒有購物金</small>' : '';
+      }).catch(function () { if (credPhone === ph) box.innerHTML = ''; credPhone = ''; });
+    }
+    form.elements.phone.addEventListener('input', checkCredit);
+    form.elements.phone.addEventListener('change', checkCredit);
     form.addEventListener('submit', function (e) {
       e.preventDefault();
       var f = form.elements, items = [], bad = '', refs = [];
@@ -1135,13 +1191,13 @@
       if (bad) { err.textContent = bad; return; }
       if (!reqId) reqId = 'S' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
       var btn = document.getElementById('sBtn'); btn.disabled = true; btn.textContent = '送出中…'; err.textContent = '';
-      memberApi({ action: 'staff_order', staffName: a.who, pass: a.pass, requestId: reqId, customer: c, items: items, ref: refs.join('、'), perItem: true, pickup: pickup ? 'store' : '', merge: !pickup && f.merge ? f.merge.value : '', coupon: f.coupon.value.trim().toUpperCase(), shipTogether: pickup ? 'together' : f.ship.value })
+      memberApi({ action: 'staff_order', staffName: a.who, pass: a.pass, requestId: reqId, customer: c, items: items, ref: refs.join('、'), perItem: true, pickup: pickup ? 'store' : '', merge: !pickup && f.merge ? f.merge.value : '', coupon: f.coupon.value.trim().toUpperCase(), shipTogether: pickup ? 'together' : f.ship.value, useCredit: !!(f.creditAmount && f.creditAmount.value.trim()), creditAmount: f.creditAmount ? f.creditAmount.value.trim() : '' })
         .then(function (res) {
           btn.disabled = false; btn.textContent = '成立訂單';
           if (!res.ok) { err.textContent = res.error; if (/密碼/.test(res.error || '')) localStorage.removeItem(STAFF_KEY); return; }
           var r = res.staff;
           document.getElementById('sOutBox').innerHTML = '<div class="pay-ok"><div class="done-mark" aria-hidden="true">✓</div><h3>訂單 ' + esc(r.order.id) + ' 已成立</h3>' +
-            '<p>應付 <b>' + money(r.order.grand) + '</b>' + '（運費 ' + shipText(r.order.shipping, r.order.merged) + '）' + (r.order.merged ? '，已和 ' + esc(r.order.merged.with.join('、')) + ' 併單' : '') + (r.mailed ? '，付款資訊也寄到客人 Email 了' : '') + '。把下面這段貼給客人：</p>' +
+            '<p>應付 <b>' + money(r.order.grand) + '</b>' + '（運費 ' + shipText(r.order.shipping, r.order.merged) + (r.order.credit ? '，購物金折抵 ' + money(r.order.credit) : '') + '）' + (r.order.merged ? '，已和 ' + esc(r.order.merged.with.join('、')) + ' 併單' : '') + (r.mailed ? '，付款資訊也寄到客人 Email 了' : '') + '。把下面這段貼給客人：</p>' +
             '<pre class="order-msg" id="sText">' + esc(r.text) + '</pre><button type="button" class="btn primary block" id="sCopy">複製，貼到 LINE</button>' +
             '<button type="button" class="btn ghost block" id="sNext" style="margin-top:8px">下一位客人</button></div>';
           form.hidden = true;
@@ -1268,7 +1324,8 @@
     memberApi({ action: 'member_me', token: MEMBER.token }).then(function (res) {
       var box = document.getElementById('mOrders'); if (!box) return;
       if (!res.ok) { if (/過期/.test(res.error || '')) { setMember(null); route(); } else box.innerHTML = '<p class="cart-note">' + esc(res.error || '') + '</p>'; return; }
-      var cs = res.member.coupons || [], cb = document.getElementById('mCoupons');
+      var cs = res.member.coupons || [], cb = document.getElementById('mCoupons'), mc = res.member.credit;
+      if (cb && mc && mc.balance > 0) cb.insertAdjacentHTML('beforebegin', '<div class="merge-note">我的購物金：<b>' + money(mc.balance) + '</b>' + (mc.expire ? '（其中 ' + money(mc.expireAmount) + ' 在 ' + esc(mc.expire) + ' 到期）' : '') + '，結帳時可以勾選折抵。</div>');
       if (cb && cs.length) cb.innerHTML = '<h2>我的優惠碼</h2><ul class="m-orders">' + cs.map(function (c) {
         return '<li><div class="mo-head"><b>' + esc(c.code) + '</b><span class="st-chip">' + esc(c.status) + '</span></div><small>' + esc(c.label) + '｜折抵 ' + money(c.off) + (c.min ? '，滿 ' + money(c.min) + ' 可用' : '') + (c.until ? '｜' + esc(c.until) + ' 前有效' : '') + '</small>' +
           (c.status === '可使用' ? '<button type="button" class="link" data-copy="' + esc(c.code) + '">複製優惠碼</button>' : '') + '</li>';
