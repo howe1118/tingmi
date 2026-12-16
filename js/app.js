@@ -971,7 +971,8 @@
       return '<li class="' + (i < step ? 'done' : i === step ? 'now' : '') + '"><i></i><span>' + l + '</span></li>';
     }).join('') + '</ol>';
     var note = '';
-    if (st === '待付款') note = '還沒收到付款回報' + (o.deadline ? '，請在 <b>' + esc(o.deadline) + '</b> 前付款' : '') + '。<a class="link" href="#/pay?id=' + encodeURIComponent(o.id) + (o.total ? '&amt=' + o.total : '') + '">看付款帳號／回報付款</a>';
+    if (st === '待付款' && o.payAtStore) note = '這張是<b>到店付款</b>：商品幫您保留在門市（' + PICKUP_ADDR + '），來店時付款就能取貨，報訂單編號或手機就好。';
+    else if (st === '待付款') note = '還沒收到付款回報' + (o.deadline ? '，請在 <b>' + esc(o.deadline) + '</b> 前付款' : '') + '。<a class="link" href="#/pay?id=' + encodeURIComponent(o.id) + (o.total ? '&amt=' + o.total : '') + '">看付款帳號／回報付款</a>';
     else if (st === '待核帳') note = '已收到您的付款回報，店家核對入帳中（營業時間 14:00～22:00 處理）。';
     else if (st === '已付款' && o.pickup) note = '已確認付款，商品幫您保留在門市：' + PICKUP_ADDR + '。' + (o.eta ? '預購商品' + esc(o.eta) + '到貨，到了我們會通知您再來取。' : '現貨可以直接到店取貨，報訂單編號或手機就好。');
     else if (st === '已出貨' && o.pickup) note = '已完成取貨，謝謝您！';
@@ -982,7 +983,7 @@
         '<small class="hint">會打開 7-11 貨態查詢，貼上寄件編號、輸入驗證碼就能看到包裹到哪裡。</small>' : '');
     if (o.extra && /待付/.test(o.extra)) note = '已改成 7-11 寄送，<b>還要補運費 ' + money(parseInt(o.extra, 10) || 0) + '</b>，付款後按「我已付款」回報，我們收到就寄出。<a class="link" href="#/pay?id=' + encodeURIComponent(o.id) + '&amt=' + (parseInt(o.extra, 10) || 0) + '">看付款帳號／回報補運費</a>';
     else if (o.extra && /已回報/.test(o.extra)) note = '已收到補運費回報，核對後就會寄出。';
-    var canShip = o.pickup && st !== '已出貨' && st !== '已取消';
+    var canShip = o.pickup && st !== '已出貨' && st !== '已取消' && !(o.payAtStore && st === '待付款');
     return bar + (note ? '<div class="track-note">' + note + '</div>' : '') +
       (canShip ? (o.phone ? '<details class="to-ship"><summary>改成 7-11 寄送</summary><form class="checkout" data-toship="' + esc(o.id) + '" novalidate><div class="two">' +
         '<label>7-11 門市名稱<input name="storeName" maxlength="40" placeholder="例如：一中門市"></label><label>門市店號<input name="storeId" inputmode="numeric" maxlength="6" placeholder="6 位數字"></label></div>' +
@@ -1043,7 +1044,7 @@
         if (!res.ok) { out.innerHTML = ''; err.textContent = res.error || '查詢失敗，請再試一次'; return; }
         var o = res.order; o.phone = phone;
         out.innerHTML = '<ul class="m-orders"><li><div class="mo-head"><b>' + esc(o.id) + '</b><span class="st-chip">' + esc(o.status) + '</span></div>' +
-          '<small>' + esc(o.date) + (o.total ? '｜應付 ' + money(o.total) : '') + (o.pickup ? '｜門市自取' : '｜取貨：7-11 ' + esc(o.store)) + '</small>' + mergeLine(o) + progressHtml(o) +
+          '<small>' + esc(o.date) + (o.total ? '｜應付 ' + money(o.total) : '') + (o.pickup ? (o.payAtStore ? '｜門市自取・到店付款' : '｜門市自取') : '｜取貨：7-11 ' + esc(o.store)) + '</small>' + mergeLine(o) + progressHtml(o) +
           '<small>' + o.items.map(function (it) { return esc(it.name) + ' #' + esc(it.sku) + '｜' + esc(it.label) + '｜' + esc(it.type) + ' × ' + it.qty; }).join('<br>') + '</small>' +
           (o.shipText && /先寄|一起寄/.test(o.shipText) ? '<small>' + esc(o.shipText) + '</small>' : '') + '</li></ul>';
       }).catch(function () { btn.disabled = false; btn.textContent = '查詢'; err.textContent = '網路不穩，請再按一次'; });
@@ -1070,7 +1071,8 @@
       '<label><input type="radio" name="ship" value="together" checked> 一起寄：等預購到貨同一箱寄（不加運費）</label>' +
       '<label><input type="radio" name="ship" value="separate"> 分開寄：現貨先寄，加收運費 ' + money(SETTINGS.splitFee) + '</label></fieldset>' +
       '<fieldset class="ship"><legend>取貨方式</legend><label><input type="radio" name="pickup" value="711" checked> 7-11 取貨</label>' +
-      '<label><input type="radio" name="pickup" value="store"> 門市自取（免運，一樣要先付款）</label></fieldset>' +
+      '<label><input type="radio" name="pickup" value="store"> 門市自取（免運，一樣要先付款）</label>' +
+      '<label><input type="radio" name="pickup" value="storepay"> <span><b>門市自取・到店付款</b>（只限店主同意的客人；不設付款期限、不會自動取消，客人來店再收錢）</span></label></fieldset>' +
       mergeBox(true) +
       '<h3>客人資料</h3>' +
       '<div class="two"><label>收件人姓名<input name="name" maxlength="30"></label>' +
@@ -1184,20 +1186,20 @@
       if (!bad && !items.length) bad = '請至少填一件商品';
       if (!bad && !c.name) bad = '請填收件人姓名';
       if (!bad && !/^09\d{8}$/.test(c.phone)) bad = '手機請填 09 開頭 10 碼';
-      var pickup = f.pickup.value === 'store';
+      var payAtStore = f.pickup.value === 'storepay', pickup = f.pickup.value === 'store' || payAtStore;
       if (!bad && !pickup && !c.storeName) bad = '請填 7-11 門市名稱（門市自取可以空白）';
       if (!bad && !pickup && !/^\d{6}$/.test(c.storeId)) bad = '7-11 門市店號是 6 位數字';
       if (!bad && !pickup && document.getElementById('mergeBox') && !f.merge.value) bad = '請選客人要不要併單';
       if (bad) { err.textContent = bad; return; }
       if (!reqId) reqId = 'S' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
       var btn = document.getElementById('sBtn'); btn.disabled = true; btn.textContent = '送出中…'; err.textContent = '';
-      memberApi({ action: 'staff_order', staffName: a.who, pass: a.pass, requestId: reqId, customer: c, items: items, ref: refs.join('、'), perItem: true, pickup: pickup ? 'store' : '', merge: !pickup && f.merge ? f.merge.value : '', coupon: f.coupon.value.trim().toUpperCase(), shipTogether: pickup ? 'together' : f.ship.value, useCredit: !!(f.creditAmount && f.creditAmount.value.trim()), creditAmount: f.creditAmount ? f.creditAmount.value.trim() : '' })
+      memberApi({ action: 'staff_order', staffName: a.who, pass: a.pass, requestId: reqId, customer: c, items: items, ref: refs.join('、'), perItem: true, pickup: pickup ? 'store' : '', payAtStore: payAtStore, merge: !pickup && f.merge ? f.merge.value : '', coupon: f.coupon.value.trim().toUpperCase(), shipTogether: pickup ? 'together' : f.ship.value, useCredit: !!(f.creditAmount && f.creditAmount.value.trim()), creditAmount: f.creditAmount ? f.creditAmount.value.trim() : '' })
         .then(function (res) {
           btn.disabled = false; btn.textContent = '成立訂單';
           if (!res.ok) { err.textContent = res.error; if (/密碼/.test(res.error || '')) localStorage.removeItem(STAFF_KEY); return; }
           var r = res.staff;
           document.getElementById('sOutBox').innerHTML = '<div class="pay-ok"><div class="done-mark" aria-hidden="true">✓</div><h3>訂單 ' + esc(r.order.id) + ' 已成立</h3>' +
-            '<p>應付 <b>' + money(r.order.grand) + '</b>' + '（運費 ' + shipText(r.order.shipping, r.order.merged) + (r.order.credit ? '，購物金折抵 ' + money(r.order.credit) : '') + '）' + (r.order.merged ? '，已和 ' + esc(r.order.merged.with.join('、')) + ' 併單' : '') + (r.mailed ? '，付款資訊也寄到客人 Email 了' : '') + '。把下面這段貼給客人：</p>' +
+            '<p>' + (r.order.payAtStore ? '<b>到店付款</b>：客人來店時收 ' : '應付 ') + '<b>' + money(r.order.grand) + '</b>' + '（運費 ' + shipText(r.order.shipping, r.order.merged) + (r.order.credit ? '，購物金折抵 ' + money(r.order.credit) : '') + '）' + (r.order.merged ? '，已和 ' + esc(r.order.merged.with.join('、')) + ' 併單' : '') + (r.mailed ? '，付款資訊也寄到客人 Email 了' : '') + '。把下面這段貼給客人：</p>' +
             '<pre class="order-msg" id="sText">' + esc(r.text) + '</pre><button type="button" class="btn primary block" id="sCopy">複製，貼到 LINE</button>' +
             '<button type="button" class="btn ghost block" id="sNext" style="margin-top:8px">下一位客人</button></div>';
           form.hidden = true;
