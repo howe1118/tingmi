@@ -1067,7 +1067,9 @@
     function addRow(box) {
       var d = document.createElement('div'); d.className = 's-item';
       d.innerHTML = '<input class="s-sku" list="sSkus" placeholder="貨號" maxlength="20" autocapitalize="characters"><select class="s-label"><option value="">先填貨號</option></select>' +
-        '<input class="s-qty" type="number" min="1" max="20" value="1" inputmode="numeric"><button type="button" class="link s-del" aria-label="刪除">✕</button><small class="s-info"></small>';
+        '<input class="s-qty" type="number" min="1" max="20" value="1" inputmode="numeric"><button type="button" class="link s-del" aria-label="刪除">✕</button>' +
+        '<input class="s-price" type="number" min="1" inputmode="numeric" placeholder="主播優惠價／每件（選填）" style="grid-column:1 / 3">' +
+        '<small class="s-info"></small>';
       box.appendChild(d);
     }
     function addGroup() {
@@ -1111,11 +1113,13 @@
         var refSel = g.querySelector('.s-ref').value, live = g.querySelector('.s-live').checked, count = 0;
         [].forEach.call(g.querySelectorAll('.s-item'), function (row) {
           var sku = row.querySelector('.s-sku').value.trim(), label = row.querySelector('.s-label').value, qty = +row.querySelector('.s-qty').value;
+          var pr = row.querySelector('.s-price') ? row.querySelector('.s-price').value.trim() : '';
           if (!sku) return;
           var p = bySku(sku);
           if (!p) bad = bad || '找不到貨號 ' + sku;
           else if (!label) bad = bad || '#' + p.sku + ' 還沒選規格';
-          else { items.push({ sku: p.sku, label: label, qty: qty, ref: refSel === '-' ? '' : refSel, live: live }); count++; }
+          else if (pr !== '' && !(/^\d+$/.test(pr) && +pr > 0)) bad = bad || '#' + p.sku + ' 的主播優惠價請填數字（每件的價錢）';
+          else { var it = { sku: p.sku, label: label, qty: qty, ref: refSel === '-' ? '' : refSel, live: live }; if (pr !== '') it.price = +pr; items.push(it); count++; }
         });
         if (count && !refSel) bad = bad || '第 ' + (gi + 1) + ' 區還沒選是哪位主播的客人';
         if (count && refSel && refSel !== '-' && refs.indexOf(refSel) < 0) refs.push(refSel);
