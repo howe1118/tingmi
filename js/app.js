@@ -1077,7 +1077,7 @@
       var n = groups.children.length + 1;
       g.innerHTML = '<div class="s-ghead"><b>' + (n === 1 ? '第 1 位主播' : '併單：第 ' + n + ' 位主播') + '</b>' + (n > 1 ? '<button type="button" class="link s-gdel">移除這區</button>' : '') + '</div>' +
         '<div class="two"><label>哪位主播的客人<select class="s-ref"><option value="">請選擇</option>' + staffOpts + '<option value="-">不算主播（門市／一般）</option></select></label>' +
-        '<label class="agree" style="align-self:end"><input type="checkbox" class="s-live"> <span>用直播價（她今天直播、有直播價的商品）</span></label></div>' +
+        '<label class="agree" style="align-self:end"><input type="checkbox" class="s-live"> <span>用直播價（勾了就用直播價，不管今天有沒有直播；沒設定直播價的照原價）</span></label></div>' +
         '<div class="s-items"></div><button type="button" class="btn ghost block s-addrow">＋ 再加一件</button>';
       groups.appendChild(g);
       addRow(g.querySelector('.s-items'));
