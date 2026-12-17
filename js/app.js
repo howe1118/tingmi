@@ -967,7 +967,7 @@
   function mergeBox(staff) {
     var cp = curPeriod(); if (!cp) return '';
     return '<fieldset class="ship" id="mergeBox"><legend>要不要併單？（必選）</legend>' +
-      (staff ? '<p class="hint">現貨＋預購選「一起寄」時不用管這題（整箱等預購到齊）。</p>' : '<p class="hint" id="mergeSplit" hidden>您選了分開寄：這題只管<b>現貨那一箱</b>，預購那箱到貨就寄。</p>') +
+      (staff ? '<p class="hint" id="sShipHint" hidden>現貨＋預購選「一起寄」時不用管這題（整箱等預購到齊）。</p>' : '<p class="hint" id="mergeSplit" hidden>您選了分開寄：這題只管<b>現貨那一箱</b>，預購那箱到貨就寄。</p>') +
       '<label><input type="radio" name="merge" value="yes"> <span><b>要併單</b>：這張先不寄，等這期（' + cp.label + '）結束、' + cp.end + '後和' + (staff ? '客人' : '您') + '同期的其他訂單一起寄。運費合併計算，前一張付過的運費會在後面的單扣回。</span></label>' +
       '<label><input type="radio" name="merge" value="no"> <span><b>不併單</b>：確認付款後就安排出貨（現貨約 3 個工作日），運費這張自己算；寄出後，之後的單就不能再和它合併運費。</span></label></fieldset>';
   }
@@ -1078,7 +1078,7 @@
       '<div id="sGroups"></div><button type="button" class="btn ghost block" id="sMerge">＋ 併單（另一位主播）</button>' +
       '<datalist id="sSkus">' + visible().map(function (p) { return '<option value="' + esc(p.sku) + '">' + esc(p.name) + '</option>'; }).join('') + '</datalist>' +
       '<label>優惠碼（選填）<input name="coupon" maxlength="20" autocapitalize="characters"></label>' +
-      '<fieldset class="ship"><legend>現貨和預購一起買時怎麼寄（只有兩種都有才會用到）</legend>' +
+      '<fieldset class="ship" id="sShip" hidden><legend>這位客人現貨和預購都有，要怎麼寄？</legend>' +
       '<label><input type="radio" name="ship" value="together" checked> 一起寄：等預購到貨同一箱寄（不加運費）</label>' +
       '<label><input type="radio" name="ship" value="separate"> 分開寄：現貨先寄，加收運費 ' + money(SETTINGS.splitFee) + '</label></fieldset>' +
       '<fieldset class="ship"><legend>取貨方式</legend><label><input type="radio" name="pickup" value="711" checked> 7-11 取貨</label>' +
@@ -1144,13 +1144,31 @@
       }).join('');
       info.textContent = p.name + '｜' + money(p.price) + (p.livePrice ? '｜直播價 ' + money(p.livePrice) : '');
     }
-    groups.addEventListener('change', function (e) { if (e.target.classList.contains('s-sku')) fill(e.target.closest('.s-item')); });
+    // 現貨＋預購都有、而且不是門市自取，才問「一起寄／分開寄」
+    function isMixed() {
+      var st = false, pre = false;
+      [].forEach.call(groups.querySelectorAll('.s-item'), function (row) {
+        var p = bySku(row.querySelector('.s-sku').value.trim()), label = row.querySelector('.s-label').value;
+        if (!p || !label) return;
+        var v = p.variants.filter(function (x) { return x.label === label; })[0]; if (!v) return;
+        var m = vStatus(p, v).mode; if (m === 'stock') st = true; else if (m === 'preorder') pre = true;
+      });
+      return st && pre;
+    }
+    function updShip() {
+      var pv = form.elements.pickup.value, show = isMixed() && pv !== 'store' && pv !== 'storepay';
+      document.getElementById('sShip').hidden = !show;
+      var h = document.getElementById('sShipHint'); if (h) h.hidden = !show;
+    }
+    groups.addEventListener('change', function (e) { if (e.target.classList.contains('s-sku')) fill(e.target.closest('.s-item')); updShip(); });
+    form.addEventListener('change', function (e) { if (e.target.name === 'pickup') updShip(); });
     groups.addEventListener('input', function (e) { if (e.target.classList.contains('s-sku') && bySku(e.target.value.trim())) fill(e.target.closest('.s-item')); });
     groups.addEventListener('click', function (e) {
       var t = e.target;
       if (t.classList.contains('s-addrow')) addRow(t.closest('.s-group').querySelector('.s-items'));
       else if (t.classList.contains('s-del')) { var box = t.closest('.s-items'); if (box.children.length > 1) t.closest('.s-item').remove(); }
       else if (t.classList.contains('s-gdel')) t.closest('.s-group').remove();
+      updShip();
     });
     document.getElementById('sMerge').addEventListener('click', function () { addGroup().querySelector('.s-ref').focus(); });
     addGroup();
@@ -1204,7 +1222,7 @@
       if (bad) { err.textContent = bad; return; }
       if (!reqId) reqId = 'S' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
       var btn = document.getElementById('sBtn'); btn.disabled = true; btn.textContent = '送出中…'; err.textContent = '';
-      memberApi({ action: 'staff_order', staffName: a.who, pass: a.pass, requestId: reqId, customer: c, items: items, ref: refs.join('、'), perItem: true, pickup: pickup ? 'store' : '', payAtStore: payAtStore, merge: !pickup && f.merge ? f.merge.value : '', coupon: f.coupon.value.trim().toUpperCase(), shipTogether: pickup ? 'together' : f.ship.value, useCredit: !!(f.creditAmount && f.creditAmount.value.trim()), creditAmount: f.creditAmount ? f.creditAmount.value.trim() : '' })
+      memberApi({ action: 'staff_order', staffName: a.who, pass: a.pass, requestId: reqId, customer: c, items: items, ref: refs.join('、'), perItem: true, pickup: pickup ? 'store' : '', payAtStore: payAtStore, merge: !pickup && f.merge ? f.merge.value : '', coupon: f.coupon.value.trim().toUpperCase(), shipTogether: pickup || document.getElementById('sShip').hidden ? 'together' : f.ship.value, useCredit: !!(f.creditAmount && f.creditAmount.value.trim()), creditAmount: f.creditAmount ? f.creditAmount.value.trim() : '' })
         .then(function (res) {
           btn.disabled = false; btn.textContent = '成立訂單';
           if (!res.ok) { err.textContent = res.error; if (/密碼/.test(res.error || '')) localStorage.removeItem(STAFF_KEY); return; }
