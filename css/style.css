@@ -526,3 +526,16 @@ a.channel:active { background: #fff; }
 /* 同意勾選那行：文字和連結照一般段落排，勾選框固定在左邊（手機才不會變直排） */
 .checkout label.agree { display: block; position: relative; padding-left: 28px; line-height: 1.7; }
 .checkout label.agree > input[type=checkbox] { position: absolute; left: 0; top: 3px; margin: 0; }
+
+/* 加入購物車：購物袋動畫 */
+.bag-fx { position: fixed; inset: 0; z-index: 70; pointer-events: none; }
+.bag-veil { position: absolute; inset: 0; background: rgba(29, 24, 23, .18); opacity: 0; }
+.bag-box { position: absolute; left: 50%; top: 50%; width: min(44vw, 200px); aspect-ratio: 382 / 598; transform: translate(-50%, -40%); opacity: 0; filter: drop-shadow(0 18px 22px rgba(60, 25, 30, .22)); }
+.bag-box > img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.bag-back { z-index: 1; } .bag-front { z-index: 3; } .bag-rope { z-index: 4; }
+.bag-fly { position: absolute; left: 0; top: 0; z-index: 2; transform-origin: 0 0; border-radius: 14px; overflow: hidden; background: #ebe1d9; box-shadow: 0 10px 24px rgba(80, 30, 40, .25); }
+.bag-fly img { width: 100%; height: 100%; object-fit: cover; object-position: center 20%; }
+.bag-spark { position: absolute; z-index: 5; width: 8px; height: 8px; border-radius: 50%; background: #e9b9c0; }
+.bag-bump { animation: bagBump .45s cubic-bezier(.3, 1.8, .5, 1); }
+@keyframes bagBump { 40% { transform: scale(1.55); } }
+@media (prefers-reduced-motion: reduce) { .bag-bump { animation: none; } }

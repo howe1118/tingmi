@@ -74,8 +74,8 @@
     return pr.parts.map(function (d) { return '<div class="cart-sum sub disc"><span>' + esc(d.label) + '</span><b>-' + money(d.amount) + '</b></div>'; }).join('');
   }
   var SIZE_ORDER = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'F'];
-  var CATEGORIES = ['洋裝', '套裝', '上衣', '外套', '褲子'];
-  var CAT_EN = { '洋裝': 'Dresses', '套裝': 'Sets', '上衣': 'Tops', '外套': 'Outer', '褲子': 'Pants' };
+  var CATEGORIES = ['洋裝', '套裝', '上衣', '外套', '褲子', '鞋子'];
+  var CAT_EN = { '洋裝': 'Dresses', '套裝': 'Sets', '上衣': 'Tops', '外套': 'Outer', '褲子': 'Pants', '鞋子': 'Shoes' };
   var SHIP_TEXT = { stock: '現貨約 3 個工作日出貨', preorder: '預購預計 7～30 天出貨' };
   // 預購預計到貨：商品「預計到貨」欄 → 沒填就用「設定」的「預購預計到貨」
   function etaOf(p) { return (p && p.eta) || SETTINGS.preorderEta || '約 7～30 天'; }
@@ -245,7 +245,7 @@
     var cards = list.map(function (p) {
       var c = card(p);
       if (p.liveNo) c = c.replace('<div class="card-img">', '<div class="card-img"><span class="live-no">' + p.liveNo + ' 號</span>');
-      if (!on && p.livePrice && p.livePrice < p.price) c = c.replace('</div></a>', '<div class="live-hint">直播價 ' + money(p.livePrice) + '・直播時限定</div></div></a>');
+      // 非直播時間不顯示直播價（使用者 12-17 要求）
       return c;
     }).join('');
     if (!list.length) return '';
@@ -552,7 +552,11 @@
     });
     document.getElementById('addBtn').addEventListener('click', function () {
       var v = variant(); if (!v) return needPick();
-      if (cartAdd(p.sku, v.label, state.qty)) toast('已加入購物車：' + v.label + ' × ' + state.qty);
+      var before = cartCount();
+      if (cartAdd(p.sku, v.label, state.qty)) {
+        toast('已加入購物車：' + v.label + ' × ' + state.qty);
+        if (window.tmBag) { var tr = document.getElementById('track'), ims = tr ? tr.querySelectorAll('img') : []; window.tmBag(ims[Math.round(tr.scrollLeft / (tr.clientWidth || 1))] || tr, before); }
+      }
       else toast('這個規格的現貨數量已經全部在購物車裡了');
     });
     document.getElementById('lineBtn').addEventListener('click', function () {
@@ -576,8 +580,15 @@
           document.getElementById('rsForm').innerHTML = '<small>✓ 已登記，' + esc(v.label) + ' 補貨時會寄信到 ' + esc(email) + '</small>';
         }).catch(function () { btn.disabled = false; msg.textContent = '網路不穩，請再按一次'; });
     });
+    // 分享頁（tingmi.tw/p/貨號.html）只有部分商品有；先檢查，沒有就改用一般商品網址，避免客人打開看到找不到網頁
+    var byQ = REF ? '?by=' + encodeURIComponent(REF.code || '') : '';
+    var shareUrl = 'https://tingmi.tw/' + byQ + '#/p/' + encodeURIComponent(p.sku);
+    try {
+      fetch('/p/' + encodeURIComponent(p.sku) + '.html', { method: 'HEAD', cache: 'no-store' })
+        .then(function (r) { if (r.ok) shareUrl = 'https://tingmi.tw/p/' + encodeURIComponent(p.sku) + '.html' + byQ; }).catch(function () { });
+    } catch (e) { }
     document.getElementById('shareBtn').addEventListener('click', function () {
-      var url = 'https://tingmi.tw/p/' + encodeURIComponent(p.sku) + '.html' + (REF ? '?by=' + encodeURIComponent(REF.code || '') : '');
+      var url = shareUrl;
       var data = { title: titleOf(p) + '｜TingMi 庭秘', text: titleOf(p) + ' ' + money(p.price), url: url };
       if (navigator.share) navigator.share(data).catch(function () { });
       else copyText(url, '已複製商品連結，可以貼到 LINE 或 IG');
@@ -681,14 +692,14 @@
       (over.length ? '<small class="warn">' + over.map(function (l) { return '#' + esc(l.p.sku) + ' ' + esc(l.v.label); }).join('、') + ' 超過限購，請調整數量</small>' : '') +
       '</div>';
   }
-  // ---------- 購物金：登入會員後查餘額，勾選才折抵（抵商品金額，運費照付） ----------
+  // ---------- 購物金：登入會員後查餘額，勾選才折抵（商品和運費都能抵） ----------
   var CREDIT = null, USE_CREDIT = false;
   // 有「最低消費」的那筆購物金，要商品合計滿才能用
   function creditUsable(c, total) { return (c.parts || [{ bal: c.balance, min: 0 }]).reduce(function (n, x) { return n + (x.min <= total ? x.bal : 0); }, 0); }
   function creditLocked(c, total) { return (c.parts || []).filter(function (x) { return x.min > total; }); }
   function creditUse() {
     var g = document.getElementById('cartGrand'); if (!g || !CREDIT || !USE_CREDIT) return 0;
-    return Math.max(0, Math.min(creditUsable(CREDIT, +g.dataset.total), +g.dataset.goods));
+    return Math.max(0, Math.min(creditUsable(CREDIT, +g.dataset.total), +g.dataset.grand));
   }
   function paintCredit() {
     var g = document.getElementById('cartGrand'), row = document.getElementById('creditRow'), box = document.getElementById('creditBox');
@@ -697,7 +708,7 @@
     var use = creditUse(), tot = +g.dataset.total, can = creditUsable(CREDIT, tot), lk = creditLocked(CREDIT, tot);
     var lockText = lk.map(function (x) { return money(x.bal) + ' 要商品合計滿 ' + money(x.min) + ' 才能用'; }).join('、');
     box.innerHTML = (can > 0 ? '<label class="agree credit-box"><input type="checkbox" id="creditChk"' + (USE_CREDIT ? ' checked' : '') + '> <span>使用購物金（這張可用 <b>' + money(can) + '</b>' +
-      (CREDIT.expire ? '，其中 ' + money(CREDIT.expireAmount) + ' 在 ' + esc(CREDIT.expire) + ' 到期' : '') + '）。可以抵商品金額，運費照付。</span></label>' : '') +
+      (CREDIT.expire ? '，其中 ' + money(CREDIT.expireAmount) + ' 在 ' + esc(CREDIT.expire) + ' 到期' : '') + '）。商品和運費都可以抵。</span></label>' : '') +
       (lockText ? '<p class="cart-note">你還有購物金 ' + esc(lockText) + '。</p>' : '');
     row.innerHTML = use ? '<div class="cart-sum sub disc"><span>購物金折抵</span><b>-' + money(use) + '</b></div>' : '';
     g.textContent = money(+g.dataset.grand - use);
@@ -1145,7 +1156,7 @@
     addGroup();
     var reqId = '';
     form.addEventListener('input', function () { reqId = ''; });
-    // 購物金：填好客人手機就查餘額，有的話顯示勾選框（抵商品金額，運費照付）
+    // 購物金：填好客人手機就查餘額，有的話可以填要扣多少（商品和運費都能抵）
     var credPhone = '';
     function checkCredit() {
       var ph = form.elements.phone.value.replace(/[\s-]/g, ''), box = document.getElementById('sCredit');
@@ -1159,7 +1170,7 @@
         box.innerHTML = c && c.balance > 0 ? '<div class="merge-note">這位客人有購物金 <b>' + money(c.balance) + '</b>' + (c.name ? '（登記名字：' + esc(c.name) + '）' : '') +
           (c.expire ? '，其中 ' + money(c.expireAmount) + ' 在 ' + esc(c.expire) + ' 到期' : '') +
           (lk.length ? '。其中 ' + lk.map(function (x) { return money(x.bal) + ' 要商品合計滿 ' + money(x.min); }).join('、') + ' 才能用' : '') + '。</div>' +
-          '<label>這張要扣多少購物金（不扣就空白；最多抵到商品金額 0 元，運費照付）<input name="creditAmount" type="number" min="1" max="' + c.balance + '" inputmode="numeric" placeholder="例如 300"></label>' : res.ok ? '<small class="muted">這支手機沒有購物金</small>' : '';
+          '<label>這張要扣多少購物金（不扣就空白；最多抵到應付 0 元，運費也能抵）<input name="creditAmount" type="number" min="1" max="' + c.balance + '" inputmode="numeric" placeholder="例如 300"></label>' : res.ok ? '<small class="muted">這支手機沒有購物金</small>' : '';
       }).catch(function () { if (credPhone === ph) box.innerHTML = ''; credPhone = ''; });
     }
     form.elements.phone.addEventListener('input', checkCredit);
