@@ -74,8 +74,8 @@
     return pr.parts.map(function (d) { return '<div class="cart-sum sub disc"><span>' + esc(d.label) + '</span><b>-' + money(d.amount) + '</b></div>'; }).join('');
   }
   var SIZE_ORDER = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'F'];
-  var CATEGORIES = ['洋裝', '套裝', '上衣', '外套', '褲子', '鞋子'];
-  var CAT_EN = { '洋裝': 'Dresses', '套裝': 'Sets', '上衣': 'Tops', '外套': 'Outer', '褲子': 'Pants', '鞋子': 'Shoes' };
+  var CATEGORIES = ['洋裝', '套裝', '上衣', '外套', '褲子', '裙子', '鞋子'];
+  var CAT_EN = { '洋裝': 'Dresses', '套裝': 'Sets', '上衣': 'Tops', '外套': 'Outer', '褲子': 'Pants', '裙子': 'Skirts', '鞋子': 'Shoes' };
   var SHIP_TEXT = { stock: '現貨約 3 個工作日出貨', preorder: '預購預計 7～30 天出貨' };
   // 預購預計到貨：商品「預計到貨」欄 → 沒填就用「設定」的「預購預計到貨」
   function etaOf(p) { return (p && p.eta) || SETTINGS.preorderEta || '約 7～30 天'; }
@@ -198,6 +198,38 @@
   function liveOn() {
     if (!LIVE_STATE.on) return false;
     return LIVE_STATE.endsInMin == null || Date.now() - LIVE_T0 < LIVE_STATE.endsInMin * 60000;
+  }
+  // 直播中（不含下播後保留時間）官網暫停結帳，只收代客下單；試算表「直播中暫停官網下單」改「否」就關掉
+  function livePaused() { return !!SETTINGS.livePause && LIVE_STATE.phase === 'live'; }
+  // 「去看直播」連到正在直播的主播 TikTok：看試算表「直播狀態」選的是「庭庭直播中」還是「ㄗㄗ直播中」（或「正在直播的主播」欄）；只寫「直播中」就兩位都列出來
+  function liveHostCodes() {
+    var n = String(SETTINGS.liveHost || ''), out = [];
+    for (var k in STAFF) if (n.indexOf(STAFF[k]) >= 0) out.push(k);
+    if (!out.length) for (var k2 in (CFG.staffLive || {})) if (STAFF[k2]) out.push(k2);
+    return out;
+  }
+  function livePauseBox(big) {
+    var codes = liveHostCodes(), lives = CFG.staffLive || {}, named = codes.length === 1;
+    var names = named ? codes.map(function (c) { return STAFF[c]; }).join('、') : '';
+    var btns = codes.filter(function (c) { return lives[c]; }).map(function (c, i) {
+      return '<a class="btn ' + (i ? 'ghost' : 'primary') + ' block" style="margin-top:10px" href="' + esc(lives[c]) + '" target="_blank" rel="noopener">去看' + esc(STAFF[c]) + '直播</a>';
+    }).join('');
+    if (!btns && CFG.liveUrl) btns = '<a class="btn primary block" style="margin-top:10px" href="' + esc(CFG.liveUrl) + '" target="_blank" rel="noopener">去看直播</a>';
+    return '<div class="live-banner on" style="text-align:center;line-height:1.7' + (big ? ';padding:18px 14px' : '') + '"><b><i class="live-dot"></i>' + (names ? esc(names) + ' ' : '') + '直播中</b>' +
+      (big ? '<br>直播時官網暫停結帳，想買請到直播間留言跟主播下單。<br><small>購物車會幫你保留，下播後就能在這裡結帳</small>' : '<br><small>官網暫停結帳，下播後恢復；想買請到直播間下單</small>') +
+      btns + '</div>';
+  }
+  // 直播中每次打開官網跳一次提醒（同一個分頁只跳一次），代客下單頁不跳
+  var livePopShown = false;
+  function livePausePop() {
+    var old = document.getElementById('livePop'); if (old) old.remove();
+    if (!livePaused() || /^#\/staff/.test(location.hash) || livePopShown) return;
+    livePopShown = true;
+    var m = document.createElement('div'); m.id = 'livePop'; m.className = 'modal';
+    m.innerHTML = '<div class="modal-sheet" role="dialog" aria-modal="true"><button type="button" class="modal-close" aria-label="關閉">×</button>' +
+      livePauseBox(true) + '<button type="button" class="btn ghost block" style="margin-top:8px" data-close>先逛逛商品</button></div>';
+    m.addEventListener('click', function (e) { if (e.target === m || e.target.closest('.modal-close,[data-close]')) m.remove(); });
+    document.body.appendChild(m);
   }
   // 造訪紀錄：打開網站時記一筆到後台「造訪紀錄」分頁；同一支手機 30 分鐘內只記一次
   (function () {
@@ -651,6 +683,7 @@
         '<div class="coupon-msg" id="couponMsg" role="status">' + esc(pr.couponErr) + '</div></div>' +
       flowBox() +
       liveBox(lines) +
+      (livePaused() ? livePauseBox(true) + '<div class="alt-line"><p>想直接跟客服說？</p><button type="button" class="btn ghost block" id="cartLine">用 LINE 傳整張購物車</button></div>' :
       '<form class="checkout" id="checkout" novalidate>' +
       '<fieldset class="ship"><legend>取貨方式</legend>' +
       '<label><input type="radio" name="pickup" value="711" checked> <span><b>7-11 取貨</b>：' + shipRule() + '</span></label>' +
@@ -676,7 +709,7 @@
       '<button class="btn primary block" type="submit" id="submitBtn"' + (bad.length || !SETTINGS.acceptOrders ? ' disabled' : '') + '>送出訂單</button>' +
       (!SETTINGS.acceptOrders ? '<p class="hint warn">官網暫停接單中，請改用下面的 LINE 下單。</p>' : ONLINE ? '' : '<p class="hint warn">' + offlineMsg() + '</p>') +
       '</form>' +
-      '<div class="alt-line"><p>想直接跟客服說？</p><button type="button" class="btn ghost block" id="cartLine">用 LINE 傳整張購物車</button></div>';
+      '<div class="alt-line"><p>想直接跟客服說？</p><button type="button" class="btn ghost block" id="cartLine">用 LINE 傳整張購物車</button></div>');
   }
   // 直播價：要登入會員、同一顏色尺寸限購、付款期限另計
   function liveLimit() { return typeof SETTINGS.liveLimit === 'number' ? SETTINGS.liveLimit : 2; }
@@ -768,6 +801,7 @@
       }).catch(function () { cBtn.disabled = false; msg.textContent = '網路不穩，請再按一次'; });
     });
     var form = document.getElementById('checkout');
+    if (!form) return; // 直播中暫停結帳
     if (MEMBER) ['name', 'phone', 'email', 'storeName', 'storeId'].forEach(function (k) { var el = form.elements[k]; if (el && !el.value && MEMBER[k]) el.value = MEMBER[k]; });
     form.addEventListener('change', function (e) {
       if (e.target.name === 'ship') { var h = document.getElementById('splitHint'); if (h) h.hidden = e.target.value !== 'separate'; syncMergeBox(); }
@@ -1119,6 +1153,7 @@
       d.innerHTML = '<input class="s-sku" list="sSkus" placeholder="貨號" maxlength="20" autocapitalize="characters"><select class="s-label"><option value="">先填貨號</option></select>' +
         '<input class="s-qty" type="number" min="1" max="20" value="1" inputmode="numeric"><button type="button" class="link s-del" aria-label="刪除">✕</button>' +
         '<input class="s-price" type="number" min="1" inputmode="numeric" placeholder="主播優惠價／每件（選填）" style="grid-column:1 / 3">' +
+        '<label class="agree s-pre" style="grid-column:1 / -1" hidden><input type="checkbox" class="s-topre"> <span>這件改成預購（不扣現貨，跟預購一起到貨再寄）</span></label>' +
         '<small class="s-info"></small>';
       box.appendChild(d);
     }
@@ -1144,6 +1179,18 @@
       }).join('');
       info.textContent = p.name + '｜' + money(p.price) + (p.livePrice ? '｜直播價 ' + money(p.livePrice) : '');
     }
+    // 選到現貨規格才出現「這件改成預購」（小魚 12-19 要的：有現貨也能當預購賣）
+    function rowMode(row) {
+      var p = bySku(row.querySelector('.s-sku').value.trim()), label = row.querySelector('.s-label').value;
+      if (!p || !label) return '';
+      var v = p.variants.filter(function (x) { return x.label === label; })[0];
+      return v ? vStatus(p, v).mode : '';
+    }
+    function updPre(row) {
+      var box = row.querySelector('.s-pre'); if (!box) return;
+      var show = rowMode(row) === 'stock';
+      box.hidden = !show; if (!show) box.querySelector('input').checked = false;
+    }
     // 現貨＋預購都有、而且不是門市自取，才問「一起寄／分開寄」
     function isMixed() {
       var st = false, pre = false;
@@ -1151,7 +1198,8 @@
         var p = bySku(row.querySelector('.s-sku').value.trim()), label = row.querySelector('.s-label').value;
         if (!p || !label) return;
         var v = p.variants.filter(function (x) { return x.label === label; })[0]; if (!v) return;
-        var m = vStatus(p, v).mode; if (m === 'stock') st = true; else if (m === 'preorder') pre = true;
+        var m = vStatus(p, v).mode; if (m === 'stock' && row.querySelector('.s-topre') && row.querySelector('.s-topre').checked) m = 'preorder';
+        if (m === 'stock') st = true; else if (m === 'preorder') pre = true;
       });
       return st && pre;
     }
@@ -1160,9 +1208,9 @@
       document.getElementById('sShip').hidden = !show;
       var h = document.getElementById('sShipHint'); if (h) h.hidden = !show;
     }
-    groups.addEventListener('change', function (e) { if (e.target.classList.contains('s-sku')) fill(e.target.closest('.s-item')); updShip(); });
+    groups.addEventListener('change', function (e) { var row = e.target.closest('.s-item'); if (e.target.classList.contains('s-sku')) fill(row); if (row && !e.target.classList.contains('s-topre')) updPre(row); updShip(); });
     form.addEventListener('change', function (e) { if (e.target.name === 'pickup') updShip(); });
-    groups.addEventListener('input', function (e) { if (e.target.classList.contains('s-sku') && bySku(e.target.value.trim())) fill(e.target.closest('.s-item')); });
+    groups.addEventListener('input', function (e) { if (e.target.classList.contains('s-sku') && bySku(e.target.value.trim())) { fill(e.target.closest('.s-item')); updPre(e.target.closest('.s-item')); } });
     groups.addEventListener('click', function (e) {
       var t = e.target;
       if (t.classList.contains('s-addrow')) addRow(t.closest('.s-group').querySelector('.s-items'));
@@ -1206,7 +1254,7 @@
           if (!p) bad = bad || '找不到貨號 ' + sku;
           else if (!label) bad = bad || '#' + p.sku + ' 還沒選規格';
           else if (pr !== '' && !(/^\d+$/.test(pr) && +pr > 0)) bad = bad || '#' + p.sku + ' 的主播優惠價請填數字（每件的價錢）';
-          else { var it = { sku: p.sku, label: label, qty: qty, ref: refSel === '-' ? '' : refSel, live: live }; if (pr !== '') it.price = +pr; items.push(it); count++; }
+          else { var it = { sku: p.sku, label: label, qty: qty, ref: refSel === '-' ? '' : refSel, live: live }; if (pr !== '') it.price = +pr; var tp = row.querySelector('.s-topre'); if (tp && tp.checked && !tp.closest('.s-pre').hidden) it.pre = true; items.push(it); count++; }
         });
         if (count && !refSel) bad = bad || '第 ' + (gi + 1) + ' 區還沒選是哪位主播的客人';
         if (count && refSel && refSel !== '-' && refs.indexOf(refSel) < 0) refs.push(refSel);
@@ -1289,7 +1337,8 @@
     }
     return '<section class="section member"><div class="section-head"><h1>' + esc(MEMBER.name || '會員') + ' 您好</h1><button type="button" class="link" id="mOut">登出</button></div>' +
       '<p class="cart-note">' + esc(MEMBER.email) + '</p>' +
-      '<div id="mCoupons"></div><h2>我的訂單</h2><div id="mOrders"><p class="cart-note">載入中…</p></div>' +
+      '<a class="perk-entry" href="#/member/perks" id="mPerks"><span class="pe-ic" aria-hidden="true">🎁</span><span class="pe-txt"><b>我的優惠</b><small id="mPerkSum">購物金、優惠碼、進行中的活動</small></span><span class="pe-arr" aria-hidden="true">›</span></a>' +
+      '<h2>我的訂單</h2><div id="mOrders"><p class="cart-note">載入中…</p></div>' +
       '<h2>會員資料</h2><form class="checkout" id="mProfile" novalidate>' + profileFields(MEMBER) +
       '<button type="submit" class="btn ghost block">儲存</button><p class="form-err" id="mErr" role="alert"></p></form>' +
       '<p class="cart-note">結帳時會自動帶入這些資料。</p></section>';
@@ -1355,13 +1404,8 @@
     memberApi({ action: 'member_me', token: MEMBER.token }).then(function (res) {
       var box = document.getElementById('mOrders'); if (!box) return;
       if (!res.ok) { if (/過期/.test(res.error || '')) { setMember(null); route(); } else box.innerHTML = '<p class="cart-note">' + esc(res.error || '') + '</p>'; return; }
-      var cs = res.member.coupons || [], cb = document.getElementById('mCoupons'), mc = res.member.credit;
-      if (cb && mc && mc.balance > 0) cb.insertAdjacentHTML('beforebegin', '<div class="merge-note">我的購物金：<b>' + money(mc.balance) + '</b>' + (mc.expire ? '（其中 ' + money(mc.expireAmount) + ' 在 ' + esc(mc.expire) + ' 到期）' : '') + '，結帳時可以勾選折抵。</div>');
-      if (cb && cs.length) cb.innerHTML = '<h2>我的優惠碼</h2><ul class="m-orders">' + cs.map(function (c) {
-        return '<li><div class="mo-head"><b>' + esc(c.code) + '</b><span class="st-chip">' + esc(c.status) + '</span></div><small>' + esc(c.label) + '｜折抵 ' + money(c.off) + (c.min ? '，滿 ' + money(c.min) + ' 可用' : '') + (c.until ? '｜' + esc(c.until) + ' 前有效' : '') + '</small>' +
-          (c.status === '可使用' ? '<button type="button" class="link" data-copy="' + esc(c.code) + '">複製優惠碼</button>' : '') + '</li>';
-      }).join('') + '</ul>';
-      if (cb) cb.addEventListener('click', function (e) { var b = e.target.closest('[data-copy]'); if (b) copyText(b.dataset.copy, '已複製 ' + b.dataset.copy); });
+      ME_CACHE = { token: MEMBER.token, at: Date.now(), member: res.member };
+      var ps = document.getElementById('mPerkSum'); if (ps) ps.textContent = perkSummary(res.member);
       var os = res.member.orders || [];
       box.innerHTML = os.length ? '<ul class="m-orders">' + os.map(function (o) {
         return '<li><div class="mo-head"><b>' + esc(o.id) + '</b><span class="st-chip">' + esc(ST_ZH[o.status] || o.status) + '</span></div>' +
@@ -1369,6 +1413,68 @@
       }).join('') + '</ul>' : '<p class="cart-note">還沒有訂單。用這個 Email 下單後，訂單會出現在這裡。</p>';
       bindTrackCopy(box);
     }).catch(function () { var box = document.getElementById('mOrders'); if (box) box.innerHTML = '<p class="cart-note">網路不穩，請重新整理</p>'; });
+  }
+  // ---------- 我的優惠（#/member/perks）----------
+  var ME_CACHE = null;
+  function perkCoupons(m) { return (m.coupons || []).filter(function (c) { return c.status === '可使用'; }); }
+  function perkSummary(m) {
+    var bal = m.credit && m.credit.balance > 0 ? m.credit.balance : 0, n = perkCoupons(m).length, a = [];
+    if (bal) a.push('購物金 ' + money(bal));
+    if (n) a.push(n + ' 張優惠碼可以用');
+    return a.length ? a.join('・') : '看看現在有什麼優惠活動';
+  }
+  function cartGoods() { try { return cartLines().reduce(function (n, l) { return n + (l.ok ? l.subtotal : 0); }, 0); } catch (e) { return 0; } }
+  function viewPerks() {
+    return '<section class="section member"><a class="perk-back" href="#/member">‹ 回會員頁</a>' +
+      '<div class="section-head"><h1>我的優惠</h1></div><div id="perkBox"><p class="cart-note">載入中…</p></div></section>';
+  }
+  function perksHtml(m) {
+    var c = m.credit, h = '<h2>💰 購物金</h2>';
+    if (c && c.balance > 0) {
+      var parts = (c.parts || []).slice();
+      if (parts.length && !parts.some(function (x) { return x.exp; }) && c.expire) parts[0].exp = c.expire; // 舊版後台沒給每筆到期日
+      var soon = Date.now() + 30 * 864e5;
+      h += '<div class="credit-card"><div class="cc-lab">目前可用餘額</div><div class="cc-big"><small>NT$</small>' + Number(c.balance).toLocaleString('en-US') + '</div>' +
+        parts.map(function (x) {
+          var t = x.exp ? new Date(String(x.exp).replace(/-/g, '/')).getTime() : 0;
+          return '<div class="cc-row"><div>' + money(x.bal) + '<span>' + (x.min > 0 ? '滿 ' + money(x.min) + ' 可用' : '無門檻，結帳直接折') + '</span></div>' +
+            '<div class="cc-exp">' + (x.exp ? esc(x.exp) + ' 到期' + (t && t < soon ? '<span class="st-chip chip-w">快到期</span>' : '') : '永久有效') + '</div></div>';
+        }).join('') +
+        '<p class="perk-tip">結帳時勾選「使用購物金」就能折抵，運費也能抵。會先扣快到期的。</p></div>';
+    } else h += '<p class="perk-empty">目前沒有購物金。直播抽獎、活動送的購物金會出現在這裡。</p>';
+    var cs = m.coupons || [];
+    h += '<h2>🎟 我的優惠碼</h2>';
+    h += cs.length ? cs.map(function (k) {
+      var ok = k.status === '可使用';
+      return '<div class="ticket' + (ok ? '' : ' off') + '"><div class="tk-amt"><b>' + Number(k.off).toLocaleString('en-US') + '</b><small>' + (k.min ? '滿 ' + Number(k.min).toLocaleString('en-US') + ' 可用' : '無門檻') + '</small></div>' +
+        '<div class="tk-info"><div class="tk-t">' + esc(k.label) + '<span class="st-chip ' + (ok ? 'chip-g' : 'chip-x') + '">' + esc(k.status) + '</span></div>' +
+        (k.until ? '<small>' + esc(k.until) + ' 前有效</small>' : '') +
+        (ok ? '<div class="tk-code"><code>' + esc(k.code) + '</code><button type="button" data-copy="' + esc(k.code) + '">複製</button></div>' : '') + '</div></div>';
+    }).join('') + '<p class="perk-tip">結帳時在「優惠碼」欄位貼上就能用。</p>'
+      : '<p class="perk-empty">目前沒有優惠碼。' + (SETTINGS.bdayOff ? '生日月會自動送生日禮，記得在會員資料填生日。' : '') + '</p>';
+    var goods = cartGoods(), pr = [];
+    if (SETTINGS.shipFee > 0 && SETTINGS.shipFree > 0) {
+      var pct = Math.min(100, Math.round(goods / SETTINGS.shipFree * 100));
+      pr.push('<div class="promo-card"><div class="pc-t">滿 ' + money(SETTINGS.shipFree) + ' 免運<small>長期</small></div>' +
+        '<div class="pc-bar"><i style="width:' + pct + '%"></i></div>' +
+        '<div class="pc-need">' + (goods >= SETTINGS.shipFree ? '購物車已經滿額，這張免運 🎉' : goods > 0 ? '購物車 ' + money(goods) + '，再買 ' + money(SETTINGS.shipFree - goods) + ' 就免運' : '未滿收運費 ' + money(SETTINGS.shipFee)) + '</div></div>');
+    }
+    PROMOS.forEach(function (p) {
+      pr.push('<div class="promo-card"><div class="pc-t">' + esc(p.name) + (p.to ? '<small>到 ' + esc(p.to) + '</small>' : '') + '</div><small>' + esc(promoText(p)) + '，結帳自動折抵，不用輸入優惠碼</small></div>');
+    });
+    if (pr.length) h += '<h2>🔥 進行中的活動</h2>' + pr.join('');
+    return h + '<a class="btn primary block" href="#/shop" style="margin-top:14px">去逛逛</a>';
+  }
+  function bindPerks() {
+    var box = document.getElementById('perkBox'); if (!box) return;
+    box.addEventListener('click', function (e) { var b = e.target.closest('[data-copy]'); if (b) copyText(b.dataset.copy, '已複製 ' + b.dataset.copy); });
+    if (ME_CACHE && ME_CACHE.token === MEMBER.token && Date.now() - ME_CACHE.at < 60000) { box.innerHTML = perksHtml(ME_CACHE.member); return; }
+    memberApi({ action: 'member_me', token: MEMBER.token }).then(function (res) {
+      var b = document.getElementById('perkBox'); if (!b) return;
+      if (!res.ok) { if (/過期/.test(res.error || '')) { setMember(null); location.hash = '#/member'; sessionStorage.setItem('tingmi_back', '#/member/perks'); } else b.innerHTML = '<p class="cart-note">' + esc(res.error || '') + '</p>'; return; }
+      ME_CACHE = { token: MEMBER.token, at: Date.now(), member: res.member };
+      b.innerHTML = perksHtml(res.member);
+    }).catch(function () { var b = document.getElementById('perkBox'); if (b) b.innerHTML = '<p class="cart-note">網路不穩，請重新整理</p>'; });
   }
   function viewPay(params) {
     var o = null; try { o = JSON.parse(sessionStorage.getItem('tingmi_last_order') || 'null'); } catch (e) { }
@@ -1529,7 +1635,10 @@
       var dl = document.getElementById('doneLine');
       if (dl) dl.addEventListener('click', function () { openLine(document.getElementById('doneText').textContent); });
       bindPay();
+    } else if (parts[0] === 'member' && parts[1] === 'perks' && MEMBER) {
+      tab = 'member'; app.innerHTML = viewPerks(); bindPerks(); title = '我的優惠｜TingMi 庭秘';
     } else if (parts[0] === 'member') {
+      if (parts[1] === 'perks') sessionStorage.setItem('tingmi_back', '#/member/perks');
       tab = 'member'; app.innerHTML = viewMember(); bindMember(); title = '會員｜TingMi 庭秘';
     } else if (parts[0] === 'track') {
       tab = ''; app.innerHTML = viewTrack(params); bindTrack(); title = '查訂單｜TingMi 庭秘';
@@ -1543,6 +1652,8 @@
       app.innerHTML = viewHome();
     }
     document.title = title;
+    if (livePaused() && parts[0] !== 'staff') app.insertAdjacentHTML('afterbegin', '<div style="margin:10px 14px 0">' + livePauseBox(false) + '</div>');
+    livePausePop();
     [].forEach.call(document.querySelectorAll('.tabbar a[data-tab]'), function (a) { a.classList.toggle('on', a.dataset.tab === tab); });
     updateCartBadge();
   }
@@ -1587,7 +1698,8 @@
     SETTINGS = { acceptOrders: rs.acceptOrders !== false, cod: !!rs.cod,
       shipFree: typeof rs.shipFree === 'number' ? rs.shipFree : 2000, shipFee: typeof rs.shipFee === 'number' ? rs.shipFee : 60,
       payDeadlineText: rs.payDeadlineText || '下單後 24 小時內', splitFee: typeof rs.splitFee === 'number' ? rs.splitFee : 60, pickupDays: rs.pickupDays || 7, liveLimit: typeof rs.liveLimit === 'number' ? rs.liveLimit : 2, liveDue: rs.liveDue || '隔日12:00', welcomeOff: rs.welcomeOff || 0, welcomeMin: rs.welcomeMin || 0, bdayOff: rs.bdayOff || 0,
-      preorderEta: rs.preorderEta || '約 7～30 天', models: rs.models || MODELS_DEFAULT, mergeGroups: Array.isArray(rs.mergeGroups) ? rs.mergeGroups : [] };
+      preorderEta: rs.preorderEta || '約 7～30 天', models: rs.models || MODELS_DEFAULT, mergeGroups: Array.isArray(rs.mergeGroups) ? rs.mergeGroups : [],
+      livePause: rs.livePause !== false, liveHost: rs.liveHost || (/直播中/.test(rs.liveMode || '') ? rs.liveMode : '') };
     PROMOS = Array.isArray(res.promos) ? res.promos : [];
     demoApplied = false;
     ONLINE = true;
@@ -1606,9 +1718,16 @@
   window.addEventListener('hashchange', function () { route(); window.scrollTo(0, 0); });
   // 主播頁／直播專區開著時，每分鐘更新一次商品和直播狀態（開播、下播會自動切換價格）
   setInterval(function () {
+    if (!SHEET_API || document.hidden) return;
     var onLive = function () { return /^#\/(live|by\/)/.test(location.hash); };
-    if (!SHEET_API || !onLive() || document.hidden) return;
-    loadInventory().then(function () { if (onLive()) { var y = window.scrollY; route(); window.scrollTo(0, y); } });
+    // 直播中官網暫停結帳：其他頁也每分鐘看一次狀態，下播就恢復結帳；狀態沒變就不重畫（不會打斷正在選的商品）
+    // 代客下單、會員、查訂單、付款頁不重畫，避免填到一半被清掉
+    var busy = /^#\/(staff|member|track|pay|done)/.test(location.hash);
+    if (!onLive() && (busy || !livePaused() && !/^#\/cart/.test(location.hash))) return;
+    var was = livePaused();
+    loadInventory().then(function () {
+      if (onLive() || livePaused() !== was) { var y = window.scrollY; route(); window.scrollTo(0, y); }
+    });
   }, 60000);
   if (SHEET_API) {
     // 等試算表的商品載入，避免先顯示已下架的商品；8 秒內沒回應就先用內建資料顯示
