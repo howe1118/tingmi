@@ -132,6 +132,17 @@ h2.t{font-size:23px}
 .li.pink{color:#d6457a;font-weight:700}
 h4{font-size:14.5px}
 @media (max-width:900px){.row3{grid-template-columns:1fr 1fr}.row4{grid-template-columns:1fr 1fr}.set{grid-template-columns:1fr}.pays{grid-template-columns:repeat(4,1fr)}}
+.lsg{border-collapse:collapse;margin-top:10px}.lsg th,.lsg td{border:1px solid #e6e1e2;padding:6px;text-align:center;font-size:13px}.lsg th{background:#f7f4f5}
+.lsg td input[data-lq]{width:56px;padding:6px;text-align:center}.lpre{display:block;font-size:12px;color:#888;margin-top:3px}
+.lsdrop{display:block;border:2px dashed #ccc;border-radius:12px;padding:16px;text-align:center;color:#888;cursor:pointer}
+.lsph{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}.lspc{width:96px}.lspc img{width:96px;height:128px;object-fit:cover;border-radius:8px;display:block}.lspc select{width:96px;font-size:12px;padding:3px;margin-top:4px}
+.lsmv{display:flex;gap:4px;margin-top:4px}.lsmv button{flex:1;border:1px solid #ddd;background:#fff;border-radius:6px;font-size:12px;padding:2px}
+#lsform .note{font-size:13.5px;color:#8a5a00;background:#fff8e6;border-radius:8px;padding:8px 10px;margin:0 0 10px}#lsform .tick{margin:6px 0}
+.lssum{background:#f7f4f5;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.8;margin-bottom:10px}
+.lbm{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:60;display:flex;align-items:center;justify-content:center;padding:12px}
+.lbm .in{background:#fff;border-radius:12px;max-width:760px;width:100%;max-height:92vh;display:flex;flex-direction:column;padding:16px}
+.lbm .tbl{overflow:auto;flex:1;margin:8px 0}.lbm input.q{width:64px}.lbm .bad{color:#c00;font-weight:700}
+.lbm label{display:inline-flex;align-items:center;gap:4px;margin:0;white-space:nowrap}.lbm input[type=checkbox]{width:auto;margin:0}.lbm .bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.lbm .tip{font-size:12px;color:#777;line-height:1.6;margin-top:8px}
 </style>
 </head>
 <body>
@@ -188,11 +199,13 @@ h4{font-size:14.5px}
     { id: 'lookup', name: '查貨號／客人', icon: '⌕', r: 'os' },
     { id: 'pos', name: '門市結帳', icon: '▤', r: 'os', m: 1 },
     { id: 'remind', name: '催款名單', icon: '✉', r: 'os', m: 1 },
+    { id: 'canceled', name: '已取消訂單', icon: '⊘', r: 'os' },
     { id: 'credit', name: '購物金', icon: '◇', r: 'os' },
     { id: 'staff', name: '代客下單', icon: '＋', r: 'os', link: '/#/staff' },
     { id: 'orders', name: '訂單與對帳', icon: '≡', r: 'os' },
-    { id: 'preorder', name: '客人預購', icon: '◈', r: 'o' },
+    { id: 'preorder', name: '客人預購', icon: '◈', r: 'os' },
     { id: 'products', name: '商品與庫存', icon: '▦', r: 'os' },
+    { id: 'listing', name: '上架商品', icon: '⇧', r: 'os' },
     { id: 'purchase', name: '進貨與到貨', icon: '⇩', r: 'os' },
     { id: 'members', name: '會員與優惠', icon: '♡', r: 'o' },
     { id: 'report', name: '月報與獎金', icon: '▲', r: 'o' },
@@ -289,7 +302,7 @@ h4{font-size:14.5px}
       main().innerHTML = head('今日總覽', esc(d.date) + '・直播狀態：' + liveBadge + '<button class="btn gray sm" data-redo>重新整理</button>') +
         '<div class="cards">' +
         card('今天新訂單', d.newToday, '不含已取消') +
-        card('待核帳（已回報付款）', d.reported.length, owner ? '點這裡去核對' : '店主核對中', (d.reported.length ? 'hot ' : '') + 'go" data-go="orders') +
+        card('待核帳（已回報付款）', d.reported.length, '點這裡去核對', (d.reported.length ? 'hot ' : '') + 'go" data-go="orders') +
         card('待出貨', d.toShip, '其中有預購 ' + d.toShipPre + ' 單', 'go" data-go="ship') +
         card('今天到期未付款', d.dueToday, '到催款名單提醒客人', 'go" data-go="remind') +
         card('今天已出貨', d.shippedToday, '已寄出貨通知') +
@@ -350,7 +363,10 @@ h4{font-size:14.5px}
     }).join('') : esc(x.items).replace(/\n/g, '<br>').replace(/【預購】/g, ' <span class="badge b-yel">預購</span>');
     return '<div class="o" data-id="' + esc(x.id) + '" style="border-top:6px solid ' + color + '"><div class="h"><span>' + esc(x.id) + '</span><span>付款 ' + esc(x.date) + '</span></div>' +
       '<div class="n">' + esc(x.name) + (x.phone ? '<a href="tel:' + esc(x.phone) + '">' + esc(x.phone) + '</a>' : '') + '</div>' +
-      '<div class="s">' + place + '</div>' + big + '<div class="items">' + items + '</div>' +
+      '<div class="s">' + place + '</div>' +
+      (x.pay && (x.pay.method || x.pay.report) ? '<div class="s" style="margin-top:2px">💳 ' + esc(x.pay.method || '') + (x.pay.last5 ? '・末 5 碼 <b>' + esc(x.pay.last5) + '</b>' : '') + (x.pay.at ? ' <span class="muted">（' + esc(x.pay.at) + ' 回報）</span>' : '') +
+        (x.pay.report && !x.pay.last5 ? '<div class="muted" style="font-size:12px">' + esc(x.pay.report) + '</div>' : '') + '</div>' : '') +
+      big + '<div class="items">' + items + '</div>' +
       (memo.other.length ? '<div class="note">其他備註：' + esc(memo.other.join('、')) + ' <a href="#" data-oclr style="margin-left:6px">清掉</a></div>' : '') +
       (x.shipNote ? '<div class="note">寄送備註：' + esc(x.shipNote) + '</div>' : '') +
       (x.pickup ? '' : '<input data-no placeholder="輸入或掃描物流單號" value="' + esc(x.no) + '">') +
@@ -484,6 +500,42 @@ h4{font-size:14.5px}
   });
 
   // ---------- 催款名單 ----------
+  // ---------- 已取消訂單（12-21）：逾期取消後客人才匯款，可以恢復成已付款 ----------
+  DRAW.canceled = function () { load('已取消訂單', 'admin_canceled', { q: ui.canQ || '' }, function (d) { cache.can = d.list; renderCanceled(); }); };
+  function renderCanceled() {
+    var list = cache.can || [];
+    main().innerHTML = head('已取消訂單', '最近 30 天取消的訂單（搜尋可以找更早的）。客人取消後才匯款，核對入帳後按「恢復成已付款」，現貨會重新扣，10 分鐘內出現在出貨') +
+      '<div class="inrow" style="margin-bottom:12px"><input id="canq" placeholder="搜尋訂單編號、姓名、手機（後 3 碼也可以）" value="' + esc(ui.canQ || '') + '"><button class="btn dark" id="canqb">搜尋</button></div>' +
+      (list.length ? '<div class="list">' + list.map(function (x, i) {
+        return '<div class="o" data-ci="' + i + '"><div class="h"><span>' + esc(x.id) + '</span><span class="badge ' + (x.auto ? 'b-red">逾期自動取消' : 'b-gry">手動取消') + '</span></div>' +
+          '<div class="n">' + esc(x.name) + (x.phone ? '<a href="tel:' + esc(x.phone) + '">' + esc(x.phone) + '</a>' : '') + '</div>' +
+          '<div class="s">應付 <b>' + money(x.amount) + '</b>・下單 ' + esc(x.made) + (x.due ? '・期限 ' + esc(x.due) : '') + (x.credit ? '・用了購物金 ' + money(x.credit) : '') + '</div>' +
+          '<div class="s">' + x.items.map(esc).join('<br>') + '</div>' +
+          (x.cancel ? '<div class="note">' + esc(x.cancel) + '</div>' : '') +
+          '<div class="act"><button class="btn gray" data-crs>客人有匯款，恢復訂單</button></div><div class="crf hide"></div></div>';
+      }).join('') + '</div>' : '<div class="empty">沒有已取消的訂單</div>');
+    $('canqb').onclick = function () { ui.canQ = $('canq').value.trim(); DRAW.canceled(); };
+    $('canq').onkeydown = function (e) { if (e.key === 'Enter') $('canqb').click(); };
+  }
+  on('[data-crs]', 'click', function (b) {
+    var box = b.closest('.o').querySelector('.crf'), x = cache.can[+b.closest('[data-ci]').getAttribute('data-ci')];
+    box.classList.toggle('hide');
+    if (box.innerHTML) return;
+    box.innerHTML = '<div class="row3" style="margin-top:8px"><div><label class="f">匯款方式</label><select data-crm><option>網銀／ATM 轉帳</option><option>無卡存款</option><option>LINE Pay</option><option>街口支付</option><option>台灣Pay</option><option>全支付</option><option>其他</option></select></div>' +
+      '<div><label class="f">末 5 碼（選填）</label><input data-crl inputmode="numeric" maxlength="5"></div><div><label class="f">備註（選填）</label><input data-crn placeholder="例如 12/22 LINE 告知"></div></div>' +
+      '<button class="btn dark full" data-crgo>確認已收到 ' + money(x.amount) + '，恢復成已付款</button>';
+  });
+  on('[data-crgo]', 'click', function (b) {
+    var card = b.closest('.o'), x = cache.can[+card.getAttribute('data-ci')];
+    var last5 = card.querySelector('[data-crl]').value.trim();
+    if (last5 && !/^\d{5}$/.test(last5)) return toast('末 5 碼要填 5 個數字');
+    if (!sure(b, '確定 ' + x.id + ' ' + x.name + ' 已收到 ' + money(x.amount) + '？再按一次')) return;
+    busy(b, '恢復中…');
+    api('admin_restore_paid', { id: x.id, method: card.querySelector('[data-crm]').value, last5: last5, memo: card.querySelector('[data-crn]').value.trim() }).then(function (r) {
+      toast(x.id + ' 已恢復成已付款' + (r.stock ? '，現貨重新扣 ' + r.stock + ' 件' : '') + '，10 分鐘內出現在出貨');
+      cache.can = cache.can.filter(function (y) { return y !== x; }); renderCanceled();
+    }).catch(function (e) { toast(e.message); unsure(b); });
+  });
   DRAW.remind = function () { load('催款名單', 'admin_remind', {}, function (d) { cache.remind = d; renderRemind(); }); };
   function renderRemind() {
     var list = cache.remind || [], left = list.filter(function (x) { return !x.done; }).length;
@@ -494,7 +546,7 @@ h4{font-size:14.5px}
           '<div class="s">應付 <b>' + money(x.amount) + '</b>・期限 ' + esc(dueText(x.due)) + '・Email：' + esc(x.mail.replace(/\n/g, '、')) + '</div>' +
           '<pre>' + esc(x.text) + '</pre>' +
           '<div class="act"><label class="tick" style="flex:1"><input type="checkbox" data-tick="' + i + '"' + (x.done ? ' checked' : '') + '>已提醒</label><button class="btn" data-copy="' + i + '">複製 LINE 訊息</button></div>' +
-          (me.role === 'owner' ? '<div class="act"><button class="btn dark" data-rpaid="' + i + '">已收到款，確認已付款</button></div>' : '') + '</div>';
+          '<div class="act"><button class="btn dark" data-rpaid="' + i + '">已收到款，確認已付款</button></div>' + '</div>';
       }).join('') + '</div>' : '<div class="empty">今天沒有要催款的客人</div>');
   }
   function dueText(v) {
@@ -612,7 +664,7 @@ h4{font-size:14.5px}
   DRAW.orders = function () { var my = ++orderSeq; load('訂單與對帳', 'admin_orders', { status: ui.orderStatus, q: ui.orderQ || '' }, function (d) { if (my === orderSeq) renderOrders(d); }); };
   function renderOrders(d) {
     cache.orders = d.list;
-    main().innerHTML = head('訂單與對帳', d.canEdit ? '核對入帳後按「確認已付款」，訂單就會進出貨' : '店員只能看，核帳由店主處理') +
+    main().innerHTML = head('訂單與對帳', '核對入帳後按「確認已付款」，訂單就會進出貨' + (d.canEdit ? '' : '；取消訂單由店主處理')) +
       '<div class="chips">' + ORDER_TABS.map(function (s) { return '<button data-os="' + s + '" class="' + (ui.orderStatus === s ? 'on' : '') + '">' + (s || '全部') + (s && d.counts[s] ? ' ' + d.counts[s] : '') + '</button>'; }).join('') + '</div>' +
       '<div class="inrow" style="margin-bottom:12px"><input id="oq" placeholder="搜尋訂單編號、姓名、手機" value="' + esc(ui.orderQ || '') + '"><button class="btn dark" id="oqb">搜尋</button></div>' +
       (d.list.length ? '<div class="list">' + d.list.map(function (o) {
@@ -626,9 +678,9 @@ h4{font-size:14.5px}
           (o.status === '待付款' && o.payBy ? '<div class="s">付款期限 ' + esc(o.payBy) + '</div>' : '') +
           (o.note ? '<div class="s">客人備註：' + esc(o.note) + '</div>' : '') +
           (o.inner ? '<div class="s muted">內部備註：' + esc(o.inner) + '</div>' : '') +
-          (o.line ? '<div class="act"><button class="btn dark" data-oline>複製 LINE 付款訊息</button></div>' : '') +
-          (d.canEdit && (o.status === '待付款' || o.status === '待核帳' || o.status === '已付款') ? '<div class="act">' +
-            '<button class="btn gray" data-ocancel>取消訂單</button>' + (o.items.some(function (t) { return /【預購】/.test(t); }) && o.items.some(function (t) { return !/【預購】/.test(t); }) ? '<button class="btn gray" data-osplit>拆成現貨／預購兩張</button>' : '') + (o.status !== '已付款' ? '<button class="btn" data-opaid>確認已付款</button>' : '') + '</div>' : '') + '</div>';
+          (o.line || o.status === '待付款' || o.status === '待核帳' || o.status === '已付款' ? '<div class="act">' + (o.status === '待付款' || o.status === '待核帳' || o.status === '已付款' ? '<button class="btn gray" data-oship>改出貨方式</button>' : '') + (o.line ? '<button class="btn dark" data-oline>複製 LINE 付款訊息</button>' : '') + '</div>' : '') +
+          ((o.status === '待付款' || o.status === '待核帳' || o.status === '已付款') ? '<div class="act">' +
+            (d.canEdit ? '<button class="btn gray" data-ocancel>取消訂單</button>' : '') + (o.items.some(function (t) { return /【預購】/.test(t); }) && o.items.some(function (t) { return !/【預購】/.test(t); }) ? '<button class="btn gray" data-osplit>拆成現貨／預購兩張</button>' : '') + (o.status !== '已付款' ? '<button class="btn" data-opaid>確認已付款</button>' : '') + '</div>' : '') + '</div>';
       }).join('') + '</div>' : '<div class="empty">沒有符合的訂單</div>');
     $('oqb').onclick = function () { ui.orderQ = $('oq').value.trim(); if (ui.orderQ) ui.orderStatus = ''; DRAW.orders(); };
     $('oq').onkeydown = function (e) { if (e.key === 'Enter') $('oqb').click(); };
@@ -637,6 +689,32 @@ h4{font-size:14.5px}
     var id = b.closest('[data-oid]').getAttribute('data-oid'), o = (cache.orders || []).filter(function (x) { return x.id === id; })[0];
     if (!o || !o.line) return toast('找不到訊息，請重新整理');
     copyText(o.line).then(function () { toast('已複製 ' + id + ' 的付款訊息，貼到客人的 LINE'); }, function () { toast('複製失敗，請重新整理再試'); });
+  });
+  on('[data-oship]', 'click', function (b) {
+    var card = b.closest('[data-oid]'), id = card.getAttribute('data-oid'), o = (cache.orders || []).filter(function (x) { return x.id === id; })[0] || {};
+    var old = card.querySelector('.shipform'); if (old) { old.remove(); return; }
+    var pick = (o.ship || '').indexOf('門市自取') === 0, f = document.createElement('div');
+    f.className = 'box shipform'; f.style.marginTop = '10px';
+    f.innerHTML = '<div class="muted" style="margin-bottom:6px">目前：' + esc(o.ship || '') + (o.store ? '・' + esc(o.store) : '') + '</div>' +
+      '<label style="margin-right:14px"><input type="radio" name="sw' + esc(id) + '" value="ship"' + (pick ? ' checked' : '') + '> 7-11 寄送</label>' +
+      '<label><input type="radio" name="sw' + esc(id) + '" value="pickup"' + (pick ? '' : ' checked') + '> 門市自取</label>' +
+      '<div class="sf7" style="margin-top:8px' + (pick ? '' : ';display:none') + '"><div class="inrow"><input class="sfn" placeholder="7-11 門市名稱（例：林森門市）"><input class="sfi" inputmode="numeric" maxlength="6" placeholder="店號 6 碼"></div>' +
+      '<div class="muted" style="margin-top:4px">已經是寄送、只要換門市，也是選 7-11 寄送填新門市</div></div>' +
+      '<div class="act"><button class="btn" data-oshipgo>確定修改</button></div>';
+    card.appendChild(f);
+    f.querySelectorAll('input[type=radio]').forEach(function (x) { x.onchange = function () { f.querySelector('.sf7').style.display = f.querySelector('input[type=radio]:checked').value === 'ship' ? '' : 'none'; }; });
+  });
+  on('[data-oshipgo]', 'click', function (b) {
+    var card = b.closest('[data-oid]'), id = card.getAttribute('data-oid'), f = card.querySelector('.shipform');
+    var to = f.querySelector('input[type=radio]:checked').value, p = { id: id, to: to };
+    if (to === 'ship') { p.storeName = f.querySelector('.sfn').value.trim(); p.storeNo = f.querySelector('.sfi').value.trim(); if (!p.storeName || !/^\d{6}$/.test(p.storeNo)) return toast('請填 7-11 門市名稱和 6 碼店號'); }
+    if (!sure(b, to === 'ship' ? '改成寄到 ' + p.storeName + '？再按一次' : '改成門市自取？再按一次')) return;
+    busy(b, '修改中…');
+    api('admin_order_ship', p).then(function (r) {
+      toast(id + (to === 'pickup' ? ' 已改門市自取' + (r.refund ? '，客人已付運費 NT$' + r.refund + '，請退款或轉購物金' : '') :
+        ' 已改 7-11 寄送' + (r.owe ? '，客人要補運費 NT$' + r.owe + '（可在付款頁回報）' : r.fee ? '，運費 NT$' + r.fee + ' 已加進應付金額' : '')));
+      DRAW.orders();
+    }).catch(function (e) { toast(e.message); unsure(b); });
   });
   on('[data-os]', 'click', function (b) { ui.orderStatus = b.getAttribute('data-os'); DRAW.orders(); });
   on('[data-osplit]', 'click', function (b) {
@@ -656,31 +734,261 @@ h4{font-size:14.5px}
       .catch(function (e) { toast(e.message); unsure(b); });
   });
 
+  // ---------- 上架商品（12-21）：新款一次填完＋缺照片＋進貨表有官網沒有 ----------
+  var LS = { tab: 'new', f: { sizes: 'F' }, q: {}, photos: [], from: false, exist: null };
+  DRAW.listing = function () { load('上架商品', 'admin_list_info', {}, function (d) { cache.lst = d; renderListing(); }); };
+  function lsSplit(s) { return String(s || '').split(/[\s,，、\/]+/).map(function (x) { return x.trim(); }).filter(Boolean).filter(function (x, i, a) { return a.indexOf(x) === i; }).slice(0, 12); }
+  function lsGrab() {
+    var m = $('lsform'); if (!m) return;
+    m.querySelectorAll('[data-lf]').forEach(function (x) { LS.f[x.getAttribute('data-lf')] = x.type === 'checkbox' ? x.checked : x.value; });
+    m.querySelectorAll('[data-lq]').forEach(function (x) { var k = x.getAttribute('data-lq'); LS.q[k] = LS.q[k] || {}; LS.q[k].qty = x.value; });
+    m.querySelectorAll('[data-lp]').forEach(function (x) { var k = x.getAttribute('data-lp'); LS.q[k] = LS.q[k] || {}; LS.q[k].pre = x.checked; });
+    m.querySelectorAll('[data-lpc]').forEach(function (x) { var p = LS.photos[+x.getAttribute('data-lpc')]; if (p) p.color = x.value; });
+  }
+  function renderListing() {
+    var d = cache.lst, t = LS.tab;
+    main().innerHTML = head('上架商品', '新款一次填完：進貨登記、官網商品、照片一起搞定，不用開進貨表') +
+      '<div class="chips">' + [['new', '＋ 新款上架'], ['nophoto', '缺照片 ' + d.nophoto.length], ['missing', '進貨表有、官網還沒有 ' + d.missing.length]].map(function (x) { return '<button data-lt="' + x[0] + '" class="' + (t === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+      (ui.lsLabel ? '<div class="box" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><b>#' + esc(ui.lsLabel.sku) + ' 上架好了</b><button class="btn dark" data-lslb>🏷️ 印這款標籤</button><button class="btn gray" data-lslbx>不用印</button></div>' : '') +
+      '<div id="lsbody"></div>';
+    if (t === 'new') lsForm(); else if (t === 'nophoto') lsNoPhoto(); else lsMissing();
+  }
+  function lsForm() {
+    var d = cache.lst, f = LS.f, colors = lsSplit(f.colors), sizes = lsSplit(String(f.sizes || 'F').toUpperCase()), ex = LS.exist;
+    var inp = function (k, label, attr) { return '<div><label class="f">' + label + '</label><input data-lf="' + k + '" value="' + esc(f[k] == null ? '' : f[k]) + '" ' + (attr || '') + '></div>'; };
+    var grid = colors.length ? '<table class="lsg"><tr><th></th>' + sizes.map(function (z) { return '<th>' + esc(z) + '</th>'; }).join('') + '</tr>' + colors.map(function (c) {
+      return '<tr><th>' + esc(c) + '</th>' + sizes.map(function (z) {
+        var k = c + '|' + z, v = LS.q[k] || {};
+        return '<td><input data-lq="' + esc(k) + '" inputmode="numeric" placeholder="件" value="' + esc(v.qty || '') + '"><label class="lpre"><input type="checkbox" data-lp="' + esc(k) + '"' + (v.pre ? ' checked' : '') + '>預</label></td>';
+      }).join('') + '</tr>';
+    }).join('') + '</table><div class="muted" style="margin-top:6px">填件數＝這次進的貨；勾「預」＝官網只開預購、不記進貨（客人有訂再叫）；都空白＝不上這格</div>' : '<div class="muted" style="margin-top:8px">先打顏色，下面就會出現表格</div>';
+    $('lsbody').innerHTML = '<div id="lsform" class="grid2"><div>' +
+      (LS.from ? '<div class="note">這款進貨表已經登記過，這次只建官網、不會重複記進貨。<a href="#" data-lclear>改成全新一款</a></div>' : '') +
+      '<div class="box"><h3>1　商品資料</h3><div class="row2">' + inp('sku', '門市貨號', 'id="lsku" autocomplete="off"') + inp('name', '品名') + '</div>' +
+      (ex ? '<div class="note">官網已經有這款：' + esc(ex.name) + '（' + esc(ex.vars.map(function (v) { return v.label + ' ' + (v.mode === '現貨' ? v.qty : v.mode); }).join('、')) + '）。這次只會加新的顏色尺寸、補現貨，不會重複建一款，品名價格照舊。</div>' : '') +
+      '<div class="row2"><div><label class="f">分類</label><select data-lf="cat"><option value="">選分類</option>' + d.cats.map(function (c) { return '<option' + (f.cat === c ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select></div>' +
+      '<div><label class="f">廠商</label><input data-lf="vendor" list="lsven" value="' + esc(f.vendor || '') + '"><datalist id="lsven">' + d.vendors.map(function (v) { return '<option value="' + esc(v) + '">'; }).join('') + '</datalist></div></div>' +
+      '<div class="row2">' + inp('vsku', '廠商貨號') + (d.canCost ? inp('cost', '成本（只有店主看得到）', 'inputmode="numeric"') : '<div><label class="f">成本</label><div class="muted" style="padding:10px 0">由店主之後補</div></div>') + '</div>' +
+      '<div class="row2">' + inp('price', '售價', 'inputmode="numeric"') + inp('live', '直播價', 'inputmode="numeric"') + '</div>' +
+      '<div class="row2">' + inp('special', '優惠價（選填）', 'inputmode="numeric"') + '<div><label class="f">負責主播（選填）</label><select data-lf="host">' + ['', '庭庭', 'ㄗㄗ'].map(function (h) { return '<option value="' + h + '"' + (f.host === h ? ' selected' : '') + '>' + (h || '—') + '</option>'; }).join('') + '</select></div></div>' +
+      '<div class="row2"><div><label class="f">預購截止（選填）</label><input type="date" data-lf="preEnd" value="' + esc(f.preEnd || '') + '"></div><div><label class="f">整款下架時間（選填）</label><input type="date" data-lf="offAt" value="' + esc(f.offAt || '') + '"></div></div>' +
+      '<div class="muted" style="margin-top:4px">預購截止：過了這天預購的規格自動下架，現貨照賣、賣完顯示售完。整款下架：那天 23:59 整款下架，現貨也不賣</div></div>' +
+      '<div class="box"><h3>2　顏色、尺寸、件數</h3><div class="row2">' + inp('colors', '顏色（空格分開，例：黑 白 紅）', 'id="lscol"') + inp('sizes', '尺寸（沒分尺寸打 F，例：S M L）', 'id="lssz"') + '</div>' + grid + '</div>' +
+      (LS.from ? '' : '<div class="box"><h3>3　有填件數的貨，現在的狀態</h3><label class="tick"><input type="radio" name="lst" data-lf="arrived" value="1"' + (f.arrived !== false ? ' checked' : '') + '> 已到貨：記進貨登記，官網＝現貨</label>' +
+      '<label class="tick"><input type="radio" name="lst" value="0"' + (f.arrived === false ? ' checked' : '') + ' data-lord> 已叫貨、還沒到：記「已訂貨」，官網先開預購，掃到貨後自動變現貨</label></div>') +
+      '</div><div><div class="box"><h3>4　照片</h3><label class="lsdrop"><input type="file" id="lsfile" accept="image/*" multiple hidden>點這裡選照片（手機可直接拍）・自動裁直式 3:4</label>' +
+      '<div class="lsph">' + LS.photos.map(function (p, i) {
+        return '<div class="lspc"><img src="' + p.data + '"><select data-lpc="' + i + '"><option value="">' + (i ? '不分顏色' : '封面') + '</option>' + colors.map(function (c) { return '<option' + (p.color === c ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select>' +
+          '<div class="lsmv">' + (i ? '<button data-lmv="' + i + '">◀</button>' : '') + '<button data-ldel="' + i + '">刪</button></div></div>';
+      }).join('') + '</div><div class="muted" style="margin-top:6px">第一張是封面（按 ◀ 換順序）；每張選它是哪個顏色，客人點顏色會換那張。沒照片也可以先上架，之後在「缺照片」補</div></div>' +
+      '<div class="box"><h3>5　確認後上架</h3><div class="lssum">' + lsSummary() + '</div><label class="tick"><input type="checkbox" data-lf="publish"' + (f.publish !== false ? ' checked' : '') + '> 直接上架（不勾＝先存起來，客人看不到）</label>' +
+      '<div class="act"><button class="btn gray" data-lreset>清空重填</button><button class="btn" data-lgo>上架</button></div></div></div></div>';
+  }
+  function lsCells() {
+    var f = LS.f, out = [];
+    lsSplit(f.colors).forEach(function (c) { lsSplit(String(f.sizes || 'F').toUpperCase()).forEach(function (z) { var v = LS.q[c + '|' + z] || {}, n = parseInt(v.qty, 10) || 0; if (n > 0 || v.pre) out.push({ color: c, size: z === 'F' ? 'F' : z, qty: v.pre ? 0 : n, pre: !!v.pre }); }); });
+    return out;
+  }
+  function lsSummary() {
+    var f = LS.f, c = lsCells(), buy = c.filter(function (x) { return x.qty > 0; }), pre = c.filter(function (x) { return x.pre; });
+    if (!c.length) return '<span class="muted">填好上面，這裡會列出這次會寫進哪裡</span>';
+    var lab = function (x) { return x.color + (x.size && x.size !== 'F' ? ' ' + x.size : '') + (x.qty ? ' ×' + x.qty : ''); };
+    return (buy.length && !LS.from ? '✓ 進貨登記：' + esc(f.vendor || '（沒填廠商）') + ' ' + esc(f.sku || '') + ' ' + esc(buy.map(lab).join('、')) + '（' + (f.arrived === false ? '已訂貨' : '已到貨') + '）<br>' : '') +
+      (LS.exist ? '✓ 官網已經有這款，只加新規格<br>' : '✓ 官網商品：' + esc(f.name || '（品名）') + '・' + esc(f.cat || '（分類）') + '・售價 ' + esc(f.price || '?') + (f.live ? '／直播 ' + esc(f.live) : '') + '<br>') +
+      (f.preEnd ? '✓ 預購截止：' + esc(f.preEnd) + '<br>' : '') + (f.offAt ? '✓ 整款下架：' + esc(f.offAt) + ' 23:59<br>' : '') +
+      (buy.length ? '✓ ' + (f.arrived === false && !LS.from ? '先開預購（到貨後變現貨）' : '現貨') + '：' + esc(buy.map(lab).join('、')) + '<br>' : '') +
+      (pre.length ? '✓ 只開預購：' + esc(pre.map(lab).join('、')) + '<br>' : '') +
+      '✓ 照片 ' + LS.photos.length + ' 張' + (LS.photos.length ? '' : '（官網先顯示圖片待補）');
+  }
+  function lsReset() { LS.f = { sizes: 'F' }; LS.q = {}; LS.photos = []; LS.from = false; LS.exist = null; }
+  // 照片：裁中間 3:4，縮成 1200×1600 JPG
+  function lsCrop(file) {
+    return new Promise(function (ok, no) {
+      var img = new Image(), url = URL.createObjectURL(file);
+      img.onload = function () {
+        var w = img.naturalWidth, h = img.naturalHeight, sw = w, sh = h;
+        if (w / h > 0.75) sw = h * 0.75; else sh = w / 0.75;
+        var cv = document.createElement('canvas'); cv.width = 1200; cv.height = 1600;
+        var cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, 1200, 1600);
+        cx.drawImage(img, (w - sw) / 2, (h - sh) / 2, sw, sh, 0, 0, 1200, 1600);
+        URL.revokeObjectURL(url); ok(cv.toDataURL('image/jpeg', 0.85));
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); no(new Error('這張照片讀不出來，請換一張（iPhone 請用「最相容」格式）')); };
+      img.src = url;
+    });
+  }
+  function lsUpload(sku, photos, btn) {
+    var urls = [], i = 0;
+    function next() {
+      if (i >= photos.length) return Promise.resolve(urls);
+      btn.textContent = '上傳照片 ' + (i + 1) + '/' + photos.length + '…';
+      return api('admin_photo_up', { sku: sku, idx: i + 1, b64: photos[i].data }).then(function (r) { urls.push({ url: r.url, color: photos[i].color || '' }); i++; return next(); });
+    }
+    return next();
+  }
+  on('[data-lt]', 'click', function (b) { lsGrab(); LS.tab = b.getAttribute('data-lt'); renderListing(); });
+  on('#lscol,#lssz', 'change', function () { lsGrab(); lsForm(); });
+  on('#lsform [data-lq],#lsform [data-lp],#lsform [data-lf]', 'change', function () { lsGrab(); if ($('lsform')) $('lsform').querySelector('.lssum').innerHTML = lsSummary(); });
+  on('[data-lord]', 'change', function () { LS.f.arrived = false; });
+  on('input[name=lst][value="1"]', 'change', function () { LS.f.arrived = true; });
+  on('#lsku', 'change', function (x) {
+    lsGrab(); var sku = x.value.trim(); LS.exist = null;
+    if (!sku) return lsForm();
+    api('admin_list_sku', { sku: sku }).then(function (r) {
+      if (r.exists) { LS.exist = r; ['name', 'cat', 'price', 'live', 'vendor', 'vsku'].forEach(function (k) { if (!LS.f[k] && r[k]) LS.f[k] = r[k]; }); }
+      lsForm();
+    }).catch(function (e) { toast(e.message); });
+  });
+  on('#lsfile', 'change', function (x) {
+    lsGrab(); var files = Array.prototype.slice.call(x.files || []).slice(0, 12 - LS.photos.length);
+    if (!files.length) return;
+    toast('處理照片中…');
+    files.reduce(function (p, file) { return p.then(function () { return lsCrop(file).then(function (data) { LS.photos.push({ data: data, color: '' }); }); }); }, Promise.resolve())
+      .then(function () { lsForm(); }, function (e) { toast(e.message); lsForm(); });
+  });
+  on('[data-lmv]', 'click', function (b) { lsGrab(); var i = +b.getAttribute('data-lmv'), p = LS.photos; var t = p[i]; p[i] = p[i - 1]; p[i - 1] = t; lsForm(); });
+  on('[data-ldel]', 'click', function (b) { lsGrab(); LS.photos.splice(+b.getAttribute('data-ldel'), 1); lsForm(); });
+  on('[data-lslbx]', 'click', function () { ui.lsLabel = null; renderListing(); });
+  on('[data-lslb]', 'click', function () {
+    var L = ui.lsLabel;
+    lbOpen({ sku: L.sku }, '印標籤：#' + L.sku + '（張數帶這次進貨件數）', function (it) { return L.q[it.color + '|' + (it.size || 'F').toUpperCase()] || 0; });
+  });
+  on('[data-lreset]', 'click', function (b) { if (!sure(b, '全部清空？再按一次')) return; lsReset(); lsForm(); });
+  on('[data-lclear]', 'click', function (b, e) { e.preventDefault(); LS.from = false; lsForm(); });
+  on('[data-lgo]', 'click', function (b) {
+    lsGrab(); var f = LS.f, cells = lsCells();
+    if (!/^[\w\-]{1,40}$/.test((f.sku || '').trim())) return toast('門市貨號只能是英文、數字、- 或 _');
+    if (!LS.exist && (!(f.name || '').trim() || !f.cat || !(+f.price > 0))) return toast('請填品名、分類、售價');
+    if (!cells.length) return toast('顏色尺寸表至少一格要填件數或勾「預」');
+    if (!sure(b, '確定上架 ' + f.sku + '？再按一次')) return;
+    busy(b, '上架中…');
+    var sku = f.sku.trim();
+    lsUpload(sku, LS.photos, b).then(function (photos) {
+      b.textContent = '寫進試算表…';
+      return api('admin_list_new', { sku: sku, name: f.name, cat: f.cat, vendor: f.vendor, vsku: f.vsku, cost: f.cost, price: f.price, live: f.live, special: f.special, host: f.host, preEnd: f.preEnd || '', offAt: f.offAt || '',
+        status: f.arrived === false ? 'ordered' : 'arrived', fromStock: LS.from, cells: cells, photos: photos, publish: f.publish !== false });
+    }).then(function (r) {
+      toast(sku + (r.made ? ' 已建到官網' : ' 已更新') + (r.purchase ? '・進貨登記 ' + r.purchase + ' 列' : '') + (r.vNew ? '・新增 ' + r.vNew + ' 個規格' : '') + (r.photos ? '・照片 ' + r.photos + ' 張' : '') + (r.on ? '・已上架，約 1 分鐘後官網看得到' : '・還沒上架'));
+      var lq = {}, any = false;
+      if (!LS.from) cells.forEach(function (c) { if (!c.pre && c.qty > 0) { lq[c.color + '|' + (c.size || 'F').toUpperCase()] = c.qty; any = true; } });
+      ui.lsLabel = any ? { sku: sku, q: lq } : null;
+      lsReset(); DRAW.listing();
+    }).catch(function (e) { toast(e.message); unsure(b); });
+  });
+  // 缺照片
+  function lsNoPhoto() {
+    var d = cache.lst;
+    $('lsbody').innerHTML = d.nophoto.length ? '<div class="list">' + d.nophoto.map(function (p, i) {
+      return '<div class="o" data-np="' + i + '"><div class="h"><span><b>' + esc(p.sku) + '</b> ' + esc(p.name) + '</span><span class="badge ' + (p.on ? 'b-grn">已上架・圖片待補' : 'b-gry">未上架') + '</span></div>' +
+        '<div class="s">' + esc(p.colors.join('、') || '還沒有顏色') + '</div><div class="act"><label class="btn gray">選照片<input type="file" accept="image/*" multiple hidden data-npf="' + i + '"></label></div><div class="nppv"></div></div>';
+    }).join('') + '</div>' : '<div class="empty">全部都有照片了 🎉</div>';
+  }
+  var NP = {};
+  on('[data-npf]', 'change', function (x) {
+    var i = +x.getAttribute('data-npf'), p = cache.lst.nophoto[i], card = x.closest('[data-np]'), files = Array.prototype.slice.call(x.files || []).slice(0, 12);
+    if (!files.length) return;
+    NP[i] = [];
+    files.reduce(function (q, file) { return q.then(function () { return lsCrop(file).then(function (data) { NP[i].push({ data: data, color: '' }); }); }); }, Promise.resolve()).then(function () {
+      card.querySelector('.nppv').innerHTML = '<div class="lsph">' + NP[i].map(function (ph, j) {
+        return '<div class="lspc"><img src="' + ph.data + '"><select data-npc="' + i + '|' + j + '"><option value="">' + (j ? '不分顏色' : '封面') + '</option>' + p.colors.map(function (c) { return '<option>' + esc(c) + '</option>'; }).join('') + '</select></div>';
+      }).join('') + '</div><label class="tick"><input type="checkbox" class="nppub" checked> 存好直接上架</label><div class="act"><button class="btn" data-npgo="' + i + '">上傳 ' + NP[i].length + ' 張</button></div>';
+    }, function (e) { toast(e.message); });
+  });
+  on('[data-npc]', 'change', function (s) { var a = s.getAttribute('data-npc').split('|'); NP[+a[0]][+a[1]].color = s.value; });
+  on('[data-npgo]', 'click', function (b) {
+    var i = +b.getAttribute('data-npgo'), p = cache.lst.nophoto[i], pub = b.closest('[data-np]').querySelector('.nppub').checked;
+    busy(b, '上傳中…');
+    lsUpload(p.sku, NP[i], b).then(function (photos) { return api('admin_photo_set', { sku: p.sku, photos: photos, publish: pub }); })
+      .then(function (r) { toast(p.sku + ' 已存 ' + r.photos + ' 張照片' + (r.on ? '，已上架' : '')); DRAW.listing(); })
+      .catch(function (e) { toast(e.message); b.disabled = false; b.textContent = '再試一次'; });
+  });
+  // 進貨表有、官網還沒有：帶進表單（不會重複記進貨）
+  function lsMissing() {
+    var d = cache.lst;
+    $('lsbody').innerHTML = d.missing.length ? '<div class="list">' + d.missing.map(function (m, i) {
+      return '<div class="o"><div class="h"><span><b>' + esc(m.sku) + '</b> ' + esc(m.name) + '</span><span class="muted">' + esc(m.vendor) + '</span></div>' +
+        '<div class="s">' + esc(m.cells.map(function (c) { return c.color + (c.size && c.size !== 'F' ? ' ' + c.size : '') + ' 架上 ' + c.qty + (c.wait ? '・訂貨未到 ' + c.wait : ''); }).join('、')) + '</div>' +
+        '<div class="act"><button class="btn" data-lmi="' + i + '">帶進上架表單</button></div></div>';
+    }).join('') + '</div>' : '<div class="empty">進貨表的款都已經建到官網了</div>';
+  }
+  on('[data-lmi]', 'click', function (b) {
+    var m = cache.lst.missing[+b.getAttribute('data-lmi')], cs = [], zs = [];
+    lsReset(); LS.from = true;
+    m.cells.forEach(function (c) { if (cs.indexOf(c.color) < 0) cs.push(c.color); var z = c.size || 'F'; if (zs.indexOf(z) < 0) zs.push(z); LS.q[c.color + '|' + z] = c.qty > 0 ? { qty: c.qty } : { pre: true }; });
+    LS.f = { sku: m.sku, name: m.name, vendor: m.vendor, vsku: m.vsku, price: m.price, live: m.live, special: m.special, cost: m.cost || '', colors: cs.join(' '), sizes: zs.join(' '), cat: '' };
+    LS.tab = 'new'; renderListing(); toast('已帶入，選好分類、放照片就能上架');
+  });
+
   // ---------- 商品與庫存 ----------
   DRAW.products = function () { load('商品與庫存', 'admin_products', { q: ui.prodQ || '' }, function (d) { cache.prod = d; renderProducts(); }); };
   function renderProducts() {
     var d = cache.prod;
-    main().innerHTML = head('商品與庫存', d.canEdit ? '改價、優惠、直播價、上下架；缺的顏色尺寸可以直接加預購。新商品建檔、照片照舊從進貨表做' : '店員只能看庫存') +
+    main().innerHTML = head('商品與庫存', d.canEdit ? '改價、優惠、直播價、上下架；缺的顏色尺寸可以直接加預購。新款請到「上架商品」；每款都能「印標籤」' : '店員只能看庫存') +
       '<div class="inrow" style="margin-bottom:12px"><input id="pq" placeholder="搜尋貨號或品名" value="' + esc(ui.prodQ || '') + '"><button class="btn dark" id="pqb">搜尋</button></div>' +
-      '<div class="muted" style="margin-bottom:8px">共 ' + d.list.length + ' 款（新的在上面）</div>' +
+      '<div class="inrow" style="margin-bottom:8px;align-items:center"><span class="muted" style="flex:1">共 ' + d.list.length + ' 款（新的在上面）・勾選幾款可以一次印標籤</span><button class="btn dark" data-plbm>🏷️ 印勾選的標籤</button></div>' +
       '<div class="list">' + d.list.map(function (p, i) {
         var f = p.f, sale = f['優惠價'] ? ' <span class="badge b-pink">優惠 ' + esc(f['優惠價']) + '</span>' : '';
-        return '<div class="o" data-pi="' + i + '"><div class="h"><span>#' + esc(p.sku) + '・' + esc(f['分類'] || '未分類') + '</span><span class="badge ' + (f['上架'] === '否' ? 'b-gry' : 'b-grn') + '">' + (f['上架'] === '否' ? '未上架' : '上架中') + '</span></div>' +
+        return '<div class="o" data-pi="' + i + '"><div class="h"><label style="display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer"><input type="checkbox" data-pck style="width:auto;margin:0">#' + esc(p.sku) + '・' + esc(f['分類'] || '未分類') + '</label><span class="badge ' + (f['上架'] === '否' ? 'b-gry' : 'b-grn') + '">' + (f['上架'] === '否' ? '未上架' : '上架中') + '</span></div>' +
           '<div class="n" style="font-size:16px">' + esc(f['商品名稱']) + '</div>' +
           '<div class="s">售價 ' + esc(f['售價']) + sale + (f['直播價'] ? '・直播價 ' + esc(f['直播價']) : '') + '・照片 ' + p.photos + ' 張' + (f['售完轉預購'] === '是' ? '・售完轉預購' : '') + '</div>' +
           '<div class="vchips">' + p.variants.map(function (v) { return '<span class="vc ' + (v.mode === '現貨' ? (v.qty ? 'st' : 'zero') : v.mode === '下架' ? 'off' : 'pre') + '">' + esc(v.label) + ' ' + (v.mode === '現貨' ? v.qty : v.mode) + '</span>'; }).join('') + '</div>' +
-          (d.canEdit ? '<div class="act"><button class="btn gray" data-pedit>編輯</button></div><div class="pedit hide"></div>' : '') + '</div>';
+          ((p.owe || []).length ? '<div style="color:#c00;font-size:13px;margin-top:6px;line-height:1.5">⚠ 欠客人：' + p.owe.map(function (o) { return esc(o.label) + ' ' + o.owe + ' 件' + (o.onOrder ? '（已叫 ' + o.onOrder + '）' : ''); }).join('、') +
+            (p.owe.some(function (o) { return o.need; }) ? '<br><b>還要叫貨：' + p.owe.filter(function (o) { return o.need; }).map(function (o) { return esc(o.label) + ' ' + o.need; }).join('、') + '</b>' : '<br>都已經叫貨了，等到貨') + '</div>' : '') +
+          '<div class="act"><button class="btn gray" data-plabel>🏷️ 印標籤</button><button class="btn gray" data-pstk>📦 改庫存</button>' + (d.canEdit ? '<button class="btn gray" data-pedit>編輯</button>' : '') + '</div>' + (d.canEdit ? '<div class="pedit hide"></div>' : '') + '</div>';
       }).join('') + '</div>';
     $('pqb').onclick = function () { ui.prodQ = $('pq').value.trim(); DRAW.products(); };
     $('pq').onkeydown = function (e) { if (e.key === 'Enter') $('pqb').click(); };
   }
+  // ---------- 盤點改庫存（12-21）：填架上實際件數，差額寫進貨登記「盤點調整」 ----------
+  var SK = null;
+  on('[data-pstk]', 'click', function (b) {
+    var p = cache.prod.list[+b.closest('[data-pi]').getAttribute('data-pi')];
+    var m = document.createElement('div'); m.className = 'lbm'; m.id = 'lbm';
+    m.innerHTML = '<div class="in"><h3 style="margin:0">改庫存：#' + esc(p.sku) + '</h3><div class="muted" id="lbmsg">讀取中…</div></div>';
+    document.body.appendChild(m);
+    api('admin_stock_get', { sku: p.sku }).then(function (r) { SK = { sku: p.sku, rows: r.rows }; skRender(); })
+      .catch(function (e) { $('lbmsg').textContent = e.message; m.querySelector('.in').insertAdjacentHTML('beforeend', '<div class="bar" style="margin-top:10px"><button class="btn gray" data-lbx>關閉</button></div>'); });
+  });
+  function skRender() {
+    $('lbm').innerHTML = '<div class="in"><h3 style="margin:0">改庫存：#' + esc(SK.sku) + '</h3>' +
+      '<div class="muted" style="margin-top:4px">在「架上實際」填你點到的件數（包含已付款、還沒寄出的），沒改的不用動。差額會記在進貨表「進貨登記」（廠商寫「盤點調整」），官網約 15 分鐘內跟著變。</div>' +
+      '<div class="tbl"><table><tr><th>顏色</th><th>尺寸</th><th>架上應有</th><th>其中已付款未寄</th><th>可以賣</th><th>架上實際</th></tr>' +
+      SK.rows.map(function (r, i) { var ow = r.stock < 0 ? -r.stock : 0, nd = Math.max(0, ow - (r.onOrder || 0)); return '<tr><td>' + esc(r.color) + '</td><td>' + esc(r.size || 'F') + '</td><td><b>' + r.shelf + '</b></td><td>' + (r.held || '') + '</td><td>' + (ow ? '<span style="color:#c00;font-weight:700">欠客人 ' + ow + ' 件</span>' + (r.onOrder ? '<br><span class="muted">已叫 ' + r.onOrder + '</span>' : '') + (nd ? '<br><span style="color:#c00">還要叫 ' + nd + '</span>' : '') : r.stock) + '</td><td><input class="q" type="number" min="0" inputmode="numeric" data-skq="' + i + '" placeholder="' + r.shelf + '"></td></tr>'; }).join('') +
+      '<tr><td><input data-skc placeholder="新顏色" style="width:80px"></td><td><input data-skz placeholder="F" style="width:56px"></td><td>0</td><td></td><td>0</td><td><input class="q" type="number" min="0" inputmode="numeric" data-skn></td></tr>' +
+      '</table></div><div class="bar"><button class="btn dark" data-skgo>儲存庫存</button><button class="btn gray" data-lbx>關閉</button></div>' +
+      '<div class="tip">只改庫存數字，不會算進業績。表上沒有的顏色尺寸，可以在最後一列新增。架上實際比已付款未寄還少，就會顯示「欠客人」。</div></div>';
+  }
+  on('[data-skgo]', 'click', function (b) {
+    var items = [];
+    document.querySelectorAll('[data-skq]').forEach(function (x) { if (x.value.trim() === '') return; var r = SK.rows[+x.getAttribute('data-skq')]; items.push({ color: r.color, size: r.size || 'F', qty: +x.value }); });
+    var nc = document.querySelector('[data-skc]').value.trim(), nq = document.querySelector('[data-skn]').value.trim();
+    if (nc && nq !== '') items.push({ color: nc, size: document.querySelector('[data-skz]').value.trim() || 'F', qty: +nq });
+    if (!items.length) return toast('請在「架上實際」填件數');
+    if (items.some(function (x) { return !(x.qty >= 0) || x.qty % 1; })) return toast('件數要是 0 以上的整數');
+    if (!sure(b, '確定改 ' + items.length + ' 個規格？再按一次')) return;
+    busy(b, '儲存中…');
+    api('admin_stock_set', { sku: SK.sku, items: items }).then(function (r) {
+      var short = items.map(function (x) { var row = SK.rows.filter(function (y) { return y.color === x.color && (y.size || 'F') === x.size; })[0]; return row && x.qty < row.held ? x.color + '/' + x.size + ' 欠客人 ' + (row.held - x.qty) + ' 件' : ''; }).filter(Boolean);
+      toast((r.changed ? '已改 ' + r.changed + ' 個規格：' + r.log.join('、') + '，官網約 15 分鐘內更新' : '數字跟系統一樣，沒有要改的') + (short.length ? '。⚠ ' + short.join('、') : ''));
+      var m = $('lbm'); if (m) m.remove(); DRAW.products();
+    }).catch(function (e) { toast(e.message); unsure(b); });
+  });
+  on('[data-plbm]', 'click', function () {
+    var skus = Array.prototype.map.call(document.querySelectorAll('[data-pck]:checked'), function (x) { return cache.prod.list[+x.closest('[data-pi]').getAttribute('data-pi')].sku; });
+    if (!skus.length) return toast('請先勾選要印的款（貨號前面的小方框）');
+    lbOpen({ skus: skus }, '印標籤：' + skus.length + ' 款（張數先帶目前庫存，要幾張自己改）');
+  });
+  on('[data-plabel]', 'click', function (b) {
+    var p = cache.prod.list[+b.closest('[data-pi]').getAttribute('data-pi')];
+    lbOpen({ sku: p.sku }, '印標籤：#' + p.sku + '（張數先帶目前庫存，要幾張自己改）');
+  });
   on('[data-pedit]', 'click', function (b) {
     var box = b.closest('[data-pi]'), p = cache.prod.list[+box.getAttribute('data-pi')], ed = box.querySelector('.pedit');
     if (!ed.classList.contains('hide')) { ed.classList.add('hide'); return; }
     var sel = function (k, opts) { return '<select data-f="' + k + '">' + opts.map(function (o) { return '<option' + (o === (p.f[k] || '') ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select>'; };
     ed.innerHTML = '<div class="row2">' + cache.prod.fields.map(function (k) {
       var input = k === '上架' || k === '售完轉預購' ? sel(k, ['', '是', '否']) : k === '分類' ? sel(k, [''].concat(cache.prod.categories)) :
-        '<input data-f="' + k + '" value="' + esc(p.f[k] || '') + '"' + (/價/.test(k) ? ' inputmode="numeric"' : '') + (/優惠(開始|結束)/.test(k) ? ' placeholder="2026/12/31"' : '') + '>';
+        '<input data-f="' + k + '" value="' + esc(p.f[k] || '') + '"' + (/價/.test(k) ? ' inputmode="numeric"' : '') + (/優惠(開始|結束)/.test(k) ? ' placeholder="2026/12/31"' : '') + (k === '預購截止' ? ' placeholder="例 2027/1/15，空白＝不截止"' : '') + (k === '下架時間' ? ' placeholder="例 2027/1/31，整款下架"' : '') + '>';
       return '<div><label class="f">' + esc(k) + '</label>' + input + '</div>';
     }).join('') + '</div><button class="btn full" data-psave>儲存商品</button>' +
       '<h4 style="margin:16px 0 6px">規格（改販售方式）</h4>' + p.variants.map(function (v) {
@@ -710,10 +1018,82 @@ h4{font-size:14.5px}
   });
 
   // ---------- 進貨與到貨 ----------
+  // ---------- 印商品標籤（12-21，跟進貨表「條碼」選單印的一樣：50×40） ----------
+  var LB = { items: [] };
+  function lbOpen(data, title, qtyOf) {
+    var m = document.createElement('div'); m.className = 'lbm'; m.id = 'lbm';
+    m.innerHTML = '<div class="in"><h3 style="margin:0">' + esc(title) + '</h3><div class="muted" id="lbmsg">讀取中…</div></div>';
+    document.body.appendChild(m);
+    api('admin_labels', data).then(function (r) {
+      if (r.miss && r.miss.length) toast(r.miss.join('、') + ' 進貨登記沒有，不能印');
+      LB.items = r.items.map(function (it) { if (qtyOf) it.qty = qtyOf(it); return it; });
+      lbRender(title);
+    }).catch(function (e) { $('lbmsg').textContent = e.message; m.querySelector('.in').insertAdjacentHTML('beforeend', '<div class="bar" style="margin-top:10px"><button class="btn gray" data-lbx>關閉</button></div>'); });
+  }
+  function lbRender(title) {
+    var hasStock = LB.items.some(function (it) { return it.stock !== undefined; });
+    $('lbm').innerHTML = '<div class="in"><h3 style="margin:0">' + esc(title) + '</h3>' +
+      '<div class="bar" style="margin-top:8px"><label><input type="checkbox" id="lbp" checked> 印店售價</label><label><input type="checkbox" id="lbl" checked> 貨號後面加直播價暗碼</label>' +
+      '<button class="btn gray" data-lball="1">全部 1 張</button><button class="btn gray" data-lball="0">全部 0 張</button><b id="lbtot"></b></div>' +
+      '<div class="tbl"><table><tr><th>條碼</th><th>品名</th><th>顏色/尺寸</th><th>店售價</th><th>直播價</th>' + (hasStock ? '<th>庫存</th>' : '') + '<th>張數</th></tr>' +
+      LB.items.map(function (it, i) {
+        return '<tr><td>' + (it.bad ? '<span class="bad">⚠ ' + esc(it.bad) + '</span>' : esc(it.code)) + '</td><td>' + esc(it.name) + '</td><td>' + esc(it.color) + (it.size ? ' / ' + esc(it.size) : '') + '</td><td>' + esc(it.price) + '</td><td>' + esc(it.live) + '</td>' +
+          (hasStock ? '<td>' + esc(it.stock) + '</td>' : '') + '<td><input class="q" type="number" min="0" inputmode="numeric" data-lbq="' + i + '" value="' + (it.bad ? 0 : it.qty) + '"' + (it.bad ? ' disabled' : '') + '></td></tr>';
+      }).join('') + '</table></div>' +
+      '<div class="bar"><button class="btn dark" data-lbgo>🖨️ 列印</button><button class="btn gray" data-lbx>關閉</button></div>' +
+      '<div class="tip">列印視窗請選：印表機 Xprinter XP-420B、紙張 50×40 mm、邊界「無」、縮放 100%、不要勾「頁首和頁尾」。按了沒反應，請允許這個網頁開「彈出式視窗」再按一次。</div></div>';
+    lbTot();
+  }
+  function lbTot() { var n = 0; LB.items.forEach(function (it) { if (!it.bad) n += it.qty; }); $('lbtot').textContent = '共 ' + n + ' 張'; }
+  on('[data-lbq]', 'input', function (b) { LB.items[+b.getAttribute('data-lbq')].qty = Math.max(0, parseInt(b.value, 10) || 0); lbTot(); });
+  on('[data-lball]', 'click', function (b) { var n = +b.getAttribute('data-lball'); LB.items.forEach(function (it) { it.qty = n; }); document.querySelectorAll('[data-lbq]').forEach(function (x) { if (!x.disabled) x.value = n; }); lbTot(); });
+  on('[data-lbx]', 'click', function () { var m = $('lbm'); if (m) m.remove(); });
+  function lbLib() {
+    if (window.JsBarcode) return Promise.resolve();
+    return new Promise(function (ok, no) { var sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/jsbarcode@3.12.3/dist/JsBarcode.all.min.js'; sc.onload = ok; sc.onerror = function () { no(new Error('條碼程式載入失敗，請檢查網路')); }; document.head.appendChild(sc); });
+  }
+  function lbSvg(code) {
+    var s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    JsBarcode(s, code, { format: 'CODE128', displayValue: false, margin: 0, height: 60, width: 2 });
+    var w = parseFloat(s.getAttribute('width')), hh = parseFloat(s.getAttribute('height'));
+    s.setAttribute('viewBox', '0 0 ' + w + ' ' + hh); s.setAttribute('preserveAspectRatio', 'none');
+    ['width', 'height', 'style'].forEach(function (a) { s.removeAttribute(a); });
+    s.setAttribute('style', 'width:' + Math.min(45.6, (w / 2) * 0.25) + 'mm;margin:0 auto');
+    return s.outerHTML;
+  }
+  function lbLive(v) { var n = parseFloat(v); return isNaN(n) || n <= 0 ? '' : String(Math.round(n / 10)); }
+  on('[data-lbgo]', 'click', function (b) {
+    var showP = $('lbp').checked, showL = $('lbl').checked;
+    var w = window.open('', '_blank');
+    if (!w) { toast('瀏覽器擋住了彈出視窗，請允許後再按一次列印'); return; }
+    lbLib().then(function () {
+      var body = '';
+      LB.items.forEach(function (it) {
+        if (it.bad || !it.qty) return;
+        var one = '<div class=label><div class=top><span class=brand>TingMi</span><span class=price>' + (showP && it.price !== '' ? '$' + esc(it.price) : '') + '</span></div>' +
+          '<div class=sku>' + esc(it.sku) + (showL ? lbLive(it.live) : '') + '</div><div class=name>' + esc(it.name) + '</div><div class=spec>' + esc(it.color) + (it.size ? ' / ' + esc(it.size) : '') + '</div>' +
+          '<div class=bc>' + lbSvg(it.code) + '</div><div class=code>' + esc(it.code) + '</div></div>';
+        for (var k = 0; k < it.qty; k++) body += one;
+      });
+      if (!body) { w.close(); toast('沒有可以印的標籤（張數都是 0）'); return; }
+      var css = '@page{size:50mm 40mm;margin:0}html,body{margin:0;padding:0}' +
+        '.label{width:50mm;height:40mm;box-sizing:border-box;padding:1.6mm 2.2mm 1.2mm;display:flex;flex-direction:column;overflow:hidden;page-break-after:always;break-after:page;font-family:"Microsoft JhengHei",sans-serif;color:#000}' +
+        '.label:last-child{page-break-after:auto;break-after:auto}' +
+        '.top{display:flex;justify-content:space-between;align-items:baseline;border-bottom:0.3mm solid #000;padding-bottom:0.6mm}' +
+        '.brand{font-size:9pt;font-weight:800}.price{font-size:12pt;font-weight:800}' +
+        '.sku{font-size:11pt;font-weight:800;margin-top:0.6mm;font-family:Arial,sans-serif}' +
+        '.name{font-size:8pt;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+        '.spec{font-size:10pt;font-weight:800}.bc{margin-top:auto}.bc svg{width:45.6mm;height:10mm;display:block}' +
+        '.code{font-size:8pt;text-align:center;letter-spacing:.6px;font-family:Arial,sans-serif}';
+      w.document.open();
+      w.document.write('<!DOCTYPE html><html><head><meta charset=utf-8><title>TingMi 標籤</title><style>' + css + '</style></head><body>' + body + '<scr' + 'ipt>window.onload=function(){setTimeout(function(){window.print()},300)}</scr' + 'ipt></body></html>');
+      w.document.close();
+    }).catch(function (e) { w.close(); toast(e.message); });
+  });
   DRAW.purchase = function () { load('進貨與到貨', 'admin_purchase', { only: ui.purOnly || '', q: ui.purQ || '' }, renderPurchase); };
   function renderPurchase(d) {
     var owner = me.role === 'owner', last = ui.purLast || {};
-    main().innerHTML = head('進貨與到貨', '還沒到的訂貨共 ' + d.waiting + ' 件。印條碼標籤照舊在進貨表「條碼」選單') + '<div class="grid2">' +
+    main().innerHTML = head('進貨與到貨', '還沒到的訂貨共 ' + d.waiting + ' 件。進貨登記勾選幾列，就能一次印標籤') + '<div class="grid2">' +
       '<div class="box"><h3>到貨掃描</h3><div class="muted" style="margin-bottom:8px">廠商的貨到了，一件一件掃（輸入法切英文）。會加到最早還沒到齊的訂貨，約 15 分鐘內入庫</div>' +
       '<input id="arr" placeholder="掃條碼，或打條碼按 Enter" autocomplete="off" autocapitalize="characters">' +
       '<div id="arrq" class="muted" style="margin-top:8px"></div>' +
@@ -728,9 +1108,10 @@ h4{font-size:14.5px}
       '<button class="btn full" id="pu_add">登記這一筆</button><div class="muted" style="margin-top:6px">登記完廠商、日期會留著，方便一筆一筆打同一批貨</div></div></div>' +
       '<div class="box"><h3>進貨登記 <span class="chips" style="margin:0">' + [['', '最近'], ['waiting', '還沒到的訂貨']].map(function (c) { return '<button data-pu="' + c[0] + '" class="' + ((ui.purOnly || '') === c[0] ? 'on' : '') + '">' + c[1] + '</button>'; }).join('') + '</span></h3>' +
       '<div class="inrow" style="margin-bottom:10px"><input id="puq" placeholder="搜尋貨號、品名、廠商" value="' + esc(ui.purQ || '') + '"><button class="btn dark" id="puqb">搜尋</button></div>' +
-      '<div class="tbl"><table><tr><th>日期</th><th>廠商</th><th>貨號</th><th>品名</th><th>顏色/尺寸</th><th>數量</th>' + (owner ? '<th>成本</th>' : '') + '<th>直播/一般</th><th>狀態</th></tr>' +
+      '<div class="inrow" style="margin-bottom:8px"><button class="btn dark" data-pulb>🏷️ 印勾選的標籤</button><span class="muted" id="pulbn">先勾選要印的列（張數＝那列數量，可以再改）</span></div>' +
+      '<div class="tbl"><table><tr><th><input type="checkbox" data-puall></th><th>日期</th><th>廠商</th><th>貨號</th><th>品名</th><th>顏色/尺寸</th><th>數量</th>' + (owner ? '<th>成本</th>' : '') + '<th>直播/一般</th><th>狀態</th></tr>' +
       d.list.map(function (r) {
-        return '<tr><td>' + esc(r.date) + '</td><td>' + esc(r.vendor) + '</td><td>' + esc(r.sku) + '</td><td>' + esc(r.name) + '</td><td>' + esc(r.color) + (r.size ? ' / ' + esc(r.size) : '') + '</td><td>' + r.qty + '</td>' +
+        return '<tr><td><input type="checkbox" data-purow="' + r.row + '"></td><td>' + esc(r.date) + '</td><td>' + esc(r.vendor) + '</td><td>' + esc(r.sku) + '</td><td>' + esc(r.name) + '</td><td>' + esc(r.color) + (r.size ? ' / ' + esc(r.size) : '') + '</td><td>' + r.qty + '</td>' +
           (owner ? '<td>' + esc(r.cost) + '</td>' : '') + '<td>' + esc(r.live) + ' / ' + esc(r.price) + '</td><td>' + (r.status === '已訂貨' ? '<span class="badge b-yel">已訂貨 ' + r.got + '/' + r.qty + '</span>' : '<span class="badge b-grn">已到貨</span>') + '</td></tr>';
       }).join('') + '</table></div></div>';
     var arr = $('arr'), q = [];
@@ -753,6 +1134,14 @@ h4{font-size:14.5px}
     setTimeout(function () { if (window.innerWidth > 900) arr.focus(); }, 50);
   }
   on('[data-pu]', 'click', function (b) { ui.purOnly = b.getAttribute('data-pu'); DRAW.purchase(); });
+  function puCount() { var n = document.querySelectorAll('[data-purow]:checked').length; $('pulbn').textContent = n ? '已勾 ' + n + ' 列' : '先勾選要印的列（張數＝那列數量，可以再改）'; }
+  on('[data-purow]', 'change', puCount);
+  on('[data-puall]', 'change', function (b) { document.querySelectorAll('[data-purow]').forEach(function (x) { x.checked = b.checked; }); puCount(); });
+  on('[data-pulb]', 'click', function () {
+    var rows = Array.prototype.map.call(document.querySelectorAll('[data-purow]:checked'), function (x) { return +x.getAttribute('data-purow'); });
+    if (!rows.length) return toast('請先勾選要印的列');
+    lbOpen({ rows: rows }, '印標籤：進貨登記 ' + rows.length + ' 列');
+  });
 
   // ---------- 門市掃碼結帳 ----------
   DRAW.pos = function () { load('門市結帳', 'admin_pos_today', {}, function (d) { cache.pos = d; renderPos(); }); };
@@ -951,7 +1340,7 @@ h4{font-size:14.5px}
       admin_home: { date: '12 月 19 日', newToday: 23, salesToday: 18460, live: '庭庭直播中', liveOpts: ['庭庭直播中', 'ㄗㄗ直播中', '兩位都在直播中', '沒有直播'], dueToday: 4, shippedToday: 12, toShip: 31, toShipPre: 8,
         reported: [{ id: 'TM261219011', name: '王小姐', amount: 1280 }, { id: 'TM261219008', name: '陳小姐', amount: 890 }, { id: 'TM261218027', name: '林小姐', amount: 2140 }] },
       admin_ship: [
-        { id: 'TM261218019', date: '12/18', name: '黃小姐', phone: '0912000456', store: '民生', storeNo: '123456', items: '9155 黑 F ×1\n2447 燕麥 F ×1【預購】', pre: true, pickup: false, no: '', note: '【2447 燕麥 / F】廠商說 12/23 到', shipNote: '', list: [{ sku: '9155', label: '黑 / F', qty: 1, state: 'ok' }, { sku: '2447', label: '燕麥 / F', qty: 1, pre: true, state: 'wait' }] },
+        { id: 'TM261218019', date: '12/18', name: '黃小姐', phone: '0912000456', store: '民生', storeNo: '123456', items: '9155 黑 F ×1\n2447 燕麥 F ×1【預購】', pre: true, pickup: false, no: '', note: '【2447 燕麥 / F】廠商說 12/23 到', shipNote: '', pay: { method: '網銀／ATM 轉帳', last5: '12345', at: '12/18 21:12', report: '網銀／ATM 轉帳｜末 5 碼 12345｜NT$1040' }, list: [{ sku: '9155', label: '黑 / F', qty: 1, state: 'ok' }, { sku: '2447', label: '燕麥 / F', qty: 1, pre: true, state: 'wait' }] },
         { id: 'TM261218023', date: '12/18', name: '吳小姐', phone: '0987000210', store: '永和', storeNo: '234567', items: '6279 咖 M ×2', pre: false, pickup: false, no: '', note: '', shipNote: '兩張一起寄：TM261218023、TM261218025', list: [{ sku: '6279', label: '咖 / M', qty: 2, state: 'ok' }] },
         { id: 'TM261219002', date: '12/19', name: '周小姐', phone: '0933000888', store: '門市自取', storeNo: '', items: '53230 白 F ×1', pre: false, pickup: true, storePay: true, no: '', note: '', shipNote: '', list: [{ sku: '53230', label: '白 / F', qty: 1, state: '' }] },
         { id: 'TM261210004', date: '12/10', name: '李小姐', phone: '0935000282', store: '新美皇', storeNo: '256771', items: '', pre: true, pickup: false, no: '', note: '9595', shipNote: '', list: [{ sku: '33228-1', label: '黑', qty: 1, pre: true, state: 'wait' }, { sku: '9595', label: '黑', qty: 1, pre: true, state: 'wait' }, { sku: '6608', label: '黑', qty: 1, pre: true, state: 'none' }] }],
@@ -963,7 +1352,7 @@ h4{font-size:14.5px}
       admin_orders: { canEdit: me.role === 'owner', counts: { '待核帳': 3, '待付款': 9, '已付款': 31, '已出貨': 120, '已取消': 14 }, list: [
         { id: 'TM261219011', made: '12/19 14:02', status: '待核帳', name: '王小姐', phone: '0911000222', ship: '7-11 取貨', store: '中友', goods: 1220, fee: 60, disc: 0, credit: 0, due: 1280, report: '轉帳 末五碼 32871', reportAt: '12/19 14:30', items: ['2447 燕麥 F ×1', '9676 黑 S ×1【預購】'] },
         { id: 'TM261219008', made: '12/19 12:40', status: '待核帳', name: '陳小姐', phone: '0922000333', ship: '7-11 取貨', store: '一中', goods: 830, fee: 60, disc: 0, credit: 0, due: 890, report: 'LINE Pay', reportAt: '12/19 13:05', items: ['8835 卡 M ×1'], ref: '庭庭' }] },
-      admin_products: { canEdit: me.role === 'owner', categories: ['上衣', '洋裝', '外套', '褲子', '裙子', '套裝', '鞋子'], fields: ['商品名稱', '分類', '售價', '優惠價', '優惠開始', '優惠結束', '直播價', '推薦價', '上架', '今天直播', '售完轉預購'], list: [
+      admin_products: { canEdit: me.role === 'owner', categories: ['上衣', '洋裝', '外套', '褲子', '裙子', '套裝', '鞋子'], fields: ['商品名稱', '分類', '售價', '優惠價', '優惠開始', '優惠結束', '直播價', '推薦價', '上架', '今天直播', '售完轉預購', '預購截止', '下架時間'], list: [
         { sku: '2447', photos: 4, stock: 6, f: { '商品名稱': '半高領抓皺內刷絨打底衣', '分類': '上衣', '售價': '450', '直播價': '390', '上架': '是', '售完轉預購': '是' }, variants: [{ label: '燕麥 / F', mode: '現貨', qty: 2 }, { label: '杏 / F', mode: '現貨', qty: 4 }, { label: '黑 / F', mode: '預購', qty: 0 }] },
         { sku: '8835', photos: 2, stock: 3, f: { '商品名稱': '羊羔絨單扣短褲', '分類': '褲子', '售價': '490', '優惠價': '450', '上架': '是' }, variants: [{ label: '卡 / M', mode: '現貨', qty: 3 }, { label: '黑 / L', mode: '現貨', qty: 0 }] }] },
       admin_purchase: { waiting: 186, scans: [{ code: '6669-BK-M', result: '✓ 6669 黑 M 到 2/3', at: '12/19 15:10' }], list: [
@@ -977,6 +1366,14 @@ h4{font-size:14.5px}
       admin_report: { month: '2026年12月', history: [], rows: [['業績'], ['營收', '61,838'], ['賣出商品的進貨成本', '29,530'], ['商品毛利', '32,308'], ['賣出件數', '128'], [], ['人事'], ['人員', '件數', '金額', '怎麼算的'], ['庭庭', '113', '4,520', '分段累進'], ['ㄗㄗ', '9', '360', '同上'], ['小魚底薪', '', '33,000'], ['小魚獎金', '', '323', '毛利 32,308 × 1.0%'], [], ['店面開銷', '', '46,499'], ['本月淨利', '', '-52,394', '商品毛利 − 人事 − 開銷']] },
       admin_my: me.role === 'host' ? { kind: 'host', month: '2026年12月', name: '庭庭', count: 312, amount: 12480, today: 27, tier: 0, next: 89, nextPer: 50, link: 'tingmi.tw/?by=tingting', tiers: [{ from: 1, to: 400, per: 40 }, { from: 401, to: 700, per: 50 }, { from: 701, to: 1000, per: 60 }, { from: 1001, to: '', per: 70 }] }
         : { kind: 'staff', month: '2026年12月', name: '小魚', bonus: '323', how: '毛利 32,308 × 1.0%', base: '33,000', found: true },
+      admin_list_info: { cats: ['上衣', '洋裝', '外套', '褲子', '裙子', '套裝', '鞋子'], vendors: ['ONE DAY-19', '尚美-12', '統衣行-16', '芮琦-11'], canCost: me.role === 'owner',
+        nophoto: [{ sku: '16953', name: '雙層蕾絲吊帶背心', on: true, colors: ['白', '黑'] }, { sku: '8023', name: 'V領麻花針織背心', on: false, colors: ['卡', '灰'] }],
+        missing: [{ sku: '3055', name: '毛絨短版外套', vendor: '統衣行-16', vsku: '3055', price: 890, live: 790, cells: [{ color: '杏', size: 'F', qty: 0, wait: 4 }, { color: '黑', size: 'F', qty: 3, wait: 0 }] }] },
+      admin_list_sku: { exists: false },
+      admin_canceled: { list: [{ id: 'TM261220011', name: '林小姐', phone: '0912345678', made: '12/20 21:40', due: '12/21 12:00', amount: 1040, auto: true, cancel: '逾期未付款，系統 12/21 18:00 自動取消', credit: 0, ship: '7-11', items: ['2447 燕麥 / F ×1', '8835 黑 / S ×1（預購）'] }, { id: 'TM261219020', name: '陳小姐', phone: '0987654321', made: '12/19 22:05', due: '12/20 12:00', amount: 650, auto: false, cancel: '店主 在管理後台取消 12/20 13:10', credit: 0, ship: '7-11', items: ['6050 黑 / S ×1'] }] },
+      admin_stock_get: { sku: '2676', rows: [{ sku: '2676', color: '白', size: 'F', name: '絨毛素色肩帶背心', stock: -1, held: 2, shelf: 1, onOrder: 0 }, { sku: '2676', color: '灰', size: 'F', name: '絨毛素色肩帶背心', stock: 0, held: 0, shelf: 0 }, { sku: '2676', color: '咖', size: 'F', name: '絨毛素色肩帶背心', stock: 0, held: 0, shelf: 0 }, { sku: '2676', color: '黑', size: 'F', name: '絨毛素色肩帶背心', stock: 0, held: 0, shelf: 0 }] },
+      admin_stock_set: { changed: 2, log: ['白/F -1→1', '黑/F 0→2'] },
+      admin_labels: { items: [{ code: '6050-BK-S', bad: '', sku: '6050', name: '麂皮短裙', color: '黑', size: 'S', price: 680, live: 590, qty: 3, stock: 3 }, { code: '6050-BR-S', bad: '', sku: '6050', name: '麂皮短裙', color: '咖', size: 'S', price: 680, live: 590, qty: 2, stock: 2 }, { code: '6050-?奶霜-S', bad: '顏色「奶霜」還沒有代碼（進貨表「條碼設定」補）', sku: '6050', name: '麂皮短裙', color: '奶霜', size: 'S', price: 680, live: 590, qty: 1, stock: 0 }] },
       admin_preorders: { unpaid: false, list: [
         { sku: '6669', color: '卡', size: 'L', name: '西裝感寬腰帶褲裙', vendor: 'ONE DAY-19', vsku: '6669', cost: 260, want: 3, stock: -3, onOrder: 0, need: 3, state: 'need', who: [{ name: '陳小姐', id: 'TM261219004', qty: 1, status: '已付款' }, { name: '黃小姐', id: 'TM261219011', qty: 1, status: '已付款' }, { name: '林小姐', id: 'TM261219015', qty: 1, status: '已付款' }] },
         { sku: '71061', color: '黑', size: 'F', name: '掛脖桃心針織包臀洋', vendor: '尚美-12', vsku: 'S-221', cost: 290, want: 2, stock: -1, onOrder: 0, need: 2, state: 'need', who: [{ name: '李小姐', id: 'TM261219002', qty: 1, status: '已付款' }, { name: '王小姐', id: 'TM261219014', qty: 1, status: '待核帳' }] },
