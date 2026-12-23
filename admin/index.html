@@ -398,9 +398,32 @@ h4{font-size:14.5px}
   on('[data-memook]', 'click', function (b) { memoCommit(b); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.matches && e.target.matches('[data-memoin]')) memoCommit(e.target); });
   on('[data-oclr]', 'click', function (a, e) { e.preventDefault(); var id = a.closest('.o').getAttribute('data-id'), x = shipFind(id); if (!x) return; var memo = shipMemo(x); memo.other = []; shipSaveNote(id, shipNoteText(memo)); });
+  // 交貨便寄件單：QR Code 掃出 JSON、第二段條碼 15 碼 → 只留前 8 碼代碼
+  function shipNoFix(v) {
+    v = String(v || '').trim(); if (!v) return { no: '' };
+    var m = v.match(/"?Code2"?\s*:\s*"?([A-Za-z0-9]+)/);
+    if (m) return m[1].length >= 8 ? { no: m[1].slice(0, 8).toUpperCase(), fixed: true } : { err: '掃到的 QR Code 認不出寄件代碼，請改手打單子上的代碼' };
+    if (/[{}"\[\]:]/.test(v)) return { err: '掃到的 QR Code 認不出寄件代碼，請改手打單子上的代碼' };
+    var u = v.replace(/\s+/g, '').toUpperCase();
+    if (/^[A-Z0-9]{12}71C$/.test(u)) return { no: u.slice(0, 8), fixed: true };
+    if (/^\d{6,8}71C$/.test(u)) return { err: '這是第一段條碼，請掃第二段（例如 J 開頭那條）' };
+    if (/^\d{15,}$/.test(u)) return { err: '這是第三段條碼，請掃第二段（例如 J 開頭那條）' };
+    return { no: v };
+  }
+  function shipNoApply(el) {
+    var r = shipNoFix(el.value);
+    if (r.err) { el.value = ''; toast(r.err); return false; }
+    if (r.fixed && el.value !== r.no) { el.value = r.no; toast('已自動取寄件代碼 ' + r.no); }
+    return true;
+  }
+  document.addEventListener('keydown', function (e) {
+    if (e.target.matches && e.target.matches('[data-no]') && e.key === 'Enter') { e.preventDefault(); shipNoApply(e.target); }
+  });
+  document.addEventListener('change', function (e) { if (e.target.matches && e.target.matches('[data-no]')) shipNoApply(e.target); });
   on('[data-save],[data-done]', 'click', function (b) {
     var cardEl = b.closest('.o'), id = cardEl.getAttribute('data-id'), done = b.hasAttribute('data-done'), x = shipFind(id);
     var noEl = cardEl.querySelector('[data-no]'), no = noEl ? noEl.value.trim() : '';
+    if (noEl && no && !shipNoApply(noEl)) return; if (noEl) no = noEl.value.trim();
     if (done) { var sm = x ? shipSum(x) : {}; if (!sure(b, sm.kind && sm.kind !== 'ready' ? '還有 ' + sm.miss + ' 件沒到，確定要先寄？再按一次' : undefined)) return; }
     cardEl.querySelectorAll('button').forEach(function (y) { y.disabled = true; });
     b.textContent = '儲存中…';
