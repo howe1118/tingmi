@@ -76,7 +76,7 @@
   var SIZE_ORDER = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'F'];
   var CATEGORIES = ['洋裝', '套裝', '上衣', '外套', '褲子', '裙子', '鞋子'];
   var CAT_EN = { '洋裝': 'Dresses', '套裝': 'Sets', '上衣': 'Tops', '外套': 'Outer', '褲子': 'Pants', '裙子': 'Skirts', '鞋子': 'Shoes' };
-  var SHIP_TEXT = { stock: '現貨約 3 個工作日出貨', preorder: '預購預計 7～30 天出貨' };
+  var SHIP_TEXT = { stock: '現貨一週內出貨', preorder: '預購預計 7～30 天出貨' };
   // 預購預計到貨：商品「預計到貨」欄 → 沒填就用「設定」的「預購預計到貨」
   function etaOf(p) { return (p && p.eta) || SETTINGS.preorderEta || '約 7～30 天'; }
   function preText(p) { return '預計' + etaOf(p).replace(/^預計/, '') + (/出貨|到貨/.test(etaOf(p)) ? '' : '出貨'); }
@@ -366,7 +366,7 @@
       '<div class="hb-zh">庭　秘</div>' +
       '<div class="hb-rule" aria-hidden="true"><i></i></div>' +
       '<p class="hb-tag">純慾・都市・質感女裝</p>' +
-      '<p class="hb-sub">台中一中街門市｜直播｜官網購物車下單<br>現貨約 3 個工作日・預購 7～30 天出貨</p>' +
+      '<p class="hb-sub">台中一中街門市｜直播｜官網購物車下單<br>現貨一週內出貨・預購 7～30 天出貨</p>' +
       '<div class="hb-cta"><a class="btn primary" href="#/shop">逛全部商品</a><a class="btn ghost" href="#/search">輸入貨號找款</a></div>' +
       '</div></section>' +
 
@@ -466,7 +466,7 @@
       '<div><dt>材質／彈性</dt><dd class="muted">待核對，請私訊官方 LINE</dd></div>' +
       '<div><dt>下單方式</dt><dd>加入購物車後在官網結帳，或私訊官方 LINE @tingmi20</dd></div>' +
       '<div><dt>付款方式</dt><dd>' + PAY_SUMMARY + '（送出訂單後付款，<a href="#/info/shopping"><u>購物須知</u></a>）</dd></div>' +
-      '<div><dt>出貨</dt><dd>7-11 店到店；' + shipRule() + '；現貨約 3 個工作日，預購' + esc(etaOf(p)) + '</dd></div>' +
+      '<div><dt>出貨</dt><dd>7-11 店到店；' + shipRule() + '；現貨一週內出貨，預購' + esc(etaOf(p)) + '</dd></div>' +
       '</dl></div></div>' +
 
       '<div class="pdp-cta"><div class="picked" id="pickedLine">請先選擇' + (hasSize ? '顏色和尺寸' : '顏色') + '</div>' +
@@ -545,7 +545,7 @@
       else {
         box.className = 'preorder-box ' + (ps === 'stock' ? 'stock' : '');
         box.innerHTML = ps === 'stock' ? '<b class="st">現貨</b>' + SHIP_TEXT.stock + '，選好規格會顯示剩餘件數。'
-          : ps === 'mixed' ? '<b class="st">現貨</b><b>預購</b>部分規格有現貨（約 3 個工作日出貨），其他為預購（' + esc(preText(p)) + '）。'
+          : ps === 'mixed' ? '<b class="st">現貨</b><b>預購</b>部分規格有現貨（一週內出貨），其他為預購（' + esc(preText(p)) + '）。'
           : statusText({ mode: 'preorder' });
         spec.textContent = ps === 'stock' ? '現貨' : ps === 'mixed' ? '部分現貨、部分預購' : '預購中（' + preText(p) + '）';
       }
@@ -658,7 +658,7 @@
     var bad = lines.filter(function (l) { return !l.ok; });
     return '<div class="section"><div class="section-head"><h2>購物車<span class="en">Cart</span></h2><span class="muted" style="font-size:13px">' + lines.length + ' 項</span></div></div>' +
       '<ul class="cart-list">' + lines.map(function (l, i) {
-        var st = l.s.mode === 'stock' ? '<span class="tag st">現貨・約 3 個工作日</span>' : l.s.mode === 'preorder' ? '<span class="tag">預購・' + esc(etaOf(l.p)) + '</span>' : '<span class="tag sold">已售完</span>';
+        var st = l.s.mode === 'stock' ? '<span class="tag st">現貨・一週內出貨</span>' : l.s.mode === 'preorder' ? '<span class="tag">預購・' + esc(etaOf(l.p)) + '</span>' : '<span class="tag sold">已售完</span>';
         return '<li class="cart-item" data-i="' + i + '">' +
           '<a href="#/p/' + encodeURIComponent(l.p.sku) + '" class="ci-img">' + imgTag(photoFor(l.p, l.v.color), l.p.name) + '</a>' +
           '<div class="ci-body"><div class="ci-name">' + esc(l.p.name) + '</div>' +
@@ -891,7 +891,7 @@
       (o.grand != null ? '<div class="cart-sum sub' + (o.shipping < 0 ? ' disc' : '') + '"><span>' + (o.shipping < 0 ? '併單折抵已付運費' : '運費') + '</span><b>' + shipText(o.shipping, o.merged) + '</b></div>' +
         '<div class="cart-sum"><span>應付金額</span><b>' + money(o.grand) + '</b></div>' : '') +
       (o.mixed ? '<p class="cart-note">寄送方式：' + (o.shipTogether ? '一起寄（等預購到貨，同一箱寄出）' : '分開寄（現貨先寄，預購到貨再寄第二箱，運費已含加收 ' + money(o.splitFee || SETTINGS.splitFee) + '）') + '</p>' : '') +
-      (o.mergeOpt === 'yes' ? '' : '<p class="cart-note">現貨約 3 個工作日出貨' + (o.items.some(function (it) { return it.type !== 'stock'; }) ? '，預購' + esc(o.items.filter(function (it) { return it.type !== 'stock'; }).map(function (it) { return etaOf(bySku(it.sku)); }).filter(function (x, i, a) { return a.indexOf(x) === i; }).join('、')) + '（付款後開始計算）' : '') + '。</p>') +
+      (o.mergeOpt === 'yes' ? '' : '<p class="cart-note">現貨一週內出貨' + (o.items.some(function (it) { return it.type !== 'stock'; }) ? '，預購' + esc(o.items.filter(function (it) { return it.type !== 'stock'; }).map(function (it) { return etaOf(bySku(it.sku)); }).filter(function (x, i, a) { return a.indexOf(x) === i; }).join('、')) + '（付款後開始計算）' : '') + '。</p>') +
       (o.grand != null && o.grand <= 0 && o.credit ? '' : payInfo(o.grand != null ? o.grand : o.total) +
       payForm(o.id, o.phone || '', o.grand != null ? o.grand : o.total)) +
       '<a class="btn ghost block" href="#/track?id=' + encodeURIComponent(o.id) + '" style="margin-top:14px">之後查訂單進度</a>' +
@@ -1003,7 +1003,7 @@
     return '<fieldset class="ship" id="mergeBox"><legend>要不要併單？（必選）</legend>' +
       (staff ? '<p class="hint" id="sShipHint" hidden>現貨＋預購選「一起寄」時不用管這題（整箱等預購到齊）。</p>' : '<p class="hint" id="mergeSplit" hidden>您選了分開寄：這題只管<b>現貨那一箱</b>，預購那箱到貨就寄。</p>') +
       '<label><input type="radio" name="merge" value="yes"> <span><b>要併單</b>：這張先不寄，等這期（' + cp.label + '）結束、' + cp.end + '後和' + (staff ? '客人' : '您') + '同期的其他訂單一起寄。運費合併計算，前一張付過的運費會在後面的單扣回。</span></label>' +
-      '<label><input type="radio" name="merge" value="no"> <span><b>不併單</b>：確認付款後就安排出貨（現貨約 3 個工作日），運費這張自己算；寄出後，之後的單就不能再和它合併運費。</span></label></fieldset>';
+      '<label><input type="radio" name="merge" value="no"> <span><b>不併單</b>：確認付款後就安排出貨（現貨一週內出貨），運費這張自己算；寄出後，之後的單就不能再和它合併運費。</span></label></fieldset>';
   }
   function shipText(n, merged) { return n < 0 ? '-' + money(-n) : n ? money(n) : merged ? '免運（併單）' : '免運'; }
   function mergeLine(o) { return o.mergedWith && o.mergedWith.length ? '<div class="merge-note">和 <b>' + esc(o.mergedWith.join('、')) + '</b> 同一箱寄出</div>' : ''; }
@@ -1022,7 +1022,7 @@
     else if (st === '已付款' && o.pickup) note = '已確認付款，商品幫您保留在門市：' + PICKUP_ADDR + '。' + (o.eta ? '預購商品' + esc(o.eta) + '到貨，到了我們會通知您再來取。' : '現貨可以直接到店取貨，報訂單編號或手機就好。');
     else if (st === '已出貨' && o.pickup) note = '已完成取貨，謝謝您！';
     else if (st === '已付款' && o.mergeWait) note = '已確認付款。這張選了併單，會等' + esc(o.mergeWait) + '後和同期訂單一起寄出，寄出後會寄 Email 通知您。';
-    else if (st === '已付款') note = '已確認付款，商品準備中。' + (o.eta ? '預購商品' + esc(o.eta) + '（付款後開始計算），到貨就寄出。' : o.eta === '' ? '現貨約 3 個工作日內寄出。' : '現貨約 3 個工作日內寄出，預購依商品頁的預計到貨時間寄出。') + '寄出後會寄 Email 通知您。';
+    else if (st === '已付款') note = '已確認付款，商品準備中。' + (o.eta ? '預購商品' + esc(o.eta) + '（付款後開始計算），到貨就寄出。' : o.eta === '' ? '現貨一週內寄出。' : '現貨一週內寄出，預購依商品頁的預計到貨時間寄出。') + '寄出後會寄 Email 通知您。';
     else if (st === '已出貨') note = '已經寄出' + (o.shippedAt ? '（' + esc(o.shippedAt) + '）' : '') + '！商品到店後 7-11 會傳簡訊通知您取貨，請在 7 天內取件。' +
       (o.shipNo ? '<div class="ship-no">寄件編號 <b>' + esc(o.shipNo) + '</b><button type="button" class="pay-copy" data-track="' + esc(o.shipNo) + '">複製並查詢貨況</button></div>' +
         '<small class="hint">會打開 7-11 貨態查詢，貼上寄件編號、輸入驗證碼就能看到包裹到哪裡。</small>' : '');
@@ -1509,14 +1509,14 @@
       '<li><b>送出訂單</b>系統依目前庫存保留商品，並計算應付金額（含運費）。</li>' +
       '<li><b>待付款</b>訂單完成頁會顯示付款帳號；請在' + esc(SETTINGS.payDeadlineText) + '付款。逾期未付款，訂單不成立。</li>' +
       '<li><b>待核帳</b>付款後按「我已付款」回報，店家核對入帳中。</li>' +
-      '<li><b>已付款</b>店家確認入帳後安排出貨：現貨約 3 個工作日，預購約 7～30 天。</li>' +
+      '<li><b>已付款</b>店家確認入帳後安排出貨：現貨一週內出貨，預購約 7～30 天。</li>' +
       '</ol><p class="hint">應付金額以送出訂單後頁面顯示、也就是後台計算的金額為準。</p></div>';
   }
   var INFO = {
     faq: { t: '常見問題', h: function () {
       var qa = [
         ['我的衣服到哪了？', '到<a href="#/track"><u>查訂單</u></a>輸入訂單編號和下單手機，就能看到「已下單 → 已付款 → 已出貨」進度；寄出後會顯示 7-11 寄件編號，點一下就能查貨況。會員也可以在<a href="#/member"><u>會員頁</u></a>看。包裹到店時 7-11 會傳簡訊通知您。'],
-        ['什麼時候會到？', '現貨確認付款後約 3 個工作日寄出。預購商品的預計到貨時間寫在每件商品頁（「預購」那一欄），從付款後開始計算，到貨後就寄出。'],
+        ['什麼時候會到？', '現貨確認付款後一週內寄出。預購商品的預計到貨時間寫在每件商品頁（「預購」那一欄），從付款後開始計算，到貨後就寄出。'],
         ['我該穿哪個尺寸？', '商品頁「尺寸表與模特兒試穿」有每個尺寸的公分數，也有模特兒的身高體重和試穿尺寸（' + esc(String(SETTINGS.models || '').replace(/[｜|]/g, '、')) + '）。還是不確定，私訊官方 LINE 告訴我們身高體重，幫您挑。'],
         ['怎麼付款？', '下單後頁面會顯示帳號：網銀／ATM 轉帳、無卡匯款、LINE Pay。請在' + esc(SETTINGS.payDeadlineText) + '付款，付款後按「我已付款」回報。找不到付款頁？到<a href="#/pay"><u>付款回報</u></a>。'],
         ['付款後多久會確認？', '店家在營業時間（14:00～22:00）核對入帳，確認後訂單會變成「已付款」。'],
@@ -1549,7 +1549,7 @@
       return '<h2>配送方式</h2><p>7-11 店到店，請在結帳時填寫門市名稱與 6 位數店號。</p>' +
         '<h2>運費</h2><p>' + shipRule() + '（以折扣後的商品合計計算）。</p>' +
         (mergeText() ? '<h2>併單</h2><p>' + mergeText() + '結帳時選「要併單」，同一支手機在同一期的訂單會等這期結束一起寄，運費合併計算，前一張付過的運費會在後面那張扣回。選「不併單」就付款後直接出貨、運費各算。</p>' : '') +
-        '<h2>出貨時間</h2><ul><li>現貨：確認入帳後約 3 個工作日出貨。</li><li>預購：約 7～30 天，依廠商到貨時間。</li>' +
+        '<h2>出貨時間</h2><ul><li>現貨：確認入帳後一週內出貨。</li><li>預購：約 7～30 天，依廠商到貨時間。</li>' +
         '<li>現貨和預購一起買，可以選「一起寄」（等預購到貨，不加運費）或「分開寄」（現貨先寄，加收運費 ' + money(SETTINGS.splitFee) + '）。</li></ul>' +
         '<h2>取貨</h2><p>到店後請在 7 天內取貨，取貨需核對姓名。</p>';
     } },
