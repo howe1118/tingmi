@@ -445,12 +445,12 @@ h4{font-size:14.5px}
   };
   function renderPre() {
     var d = cache.pre, all = d.list, cnt = { need: 0, ordered: 0, ready: 0 }, sum = { need: 0, onOrder: 0, ready: 0 }, people = {};
-    all.forEach(function (x) { cnt[x.state]++; sum.need += x.need; sum.onOrder += x.onOrder; if (x.state === 'ready') x.who.forEach(function (w) { sum.ready += w.qty; }); x.who.forEach(function (w) { people[w.id] = 1; }); });
+    all.forEach(function (x) { cnt[x.state]++; sum.need += x.need; sum.onOrder += x.onOrder; if (x.state === 'ready') x.who.forEach(function (w) { sum.ready += w.qty; }); x.who.forEach(function (w) { if (w.id) people[w.id] = 1; }); });
     var list = all.filter(function (x) { return !ui.preTab || x.state === ui.preTab; });
     if (ui.preVendor) list = list.slice().sort(function (a, b) { return (a.vendor || '~') > (b.vendor || '~') ? 1 : (a.vendor || '~') < (b.vendor || '~') ? -1 : 0; });
     var stName = { need: ['b-red', '還要叫'], ordered: ['b-pink', '已叫貨等到貨'], ready: ['b-grn', '到貨可以出'] };
     var stCls = { '已付款': 'b-grn', '待核帳': 'b-pink', '待付款': 'b-yel' }, lastV = null;
-    main().innerHTML = head('客人預購統整', '客人訂了、還沒出貨的預購，依「貨號＋顏色＋尺寸」加總，對照進貨表的庫存和「已訂貨」，算出還要跟廠商叫幾件。勾好要叫的，按下面的按鈕登記成「已訂貨」。') +
+    main().innerHTML = head('客人預購統整', '客人訂了、還沒出貨的預購（含官網前欠客人的），依「貨號＋顏色＋尺寸」加總，對照進貨表的庫存和「已訂貨」，算出還要跟廠商叫幾件。勾好要叫的，按下面的按鈕登記成「已訂貨」。') +
       '<div class="cards">' + card('還要跟廠商叫', sum.need + ' 件', cnt.need + ' 款') + card('已叫貨、等到貨', sum.onOrder + ' 件', cnt.ordered + ' 款在等') + card('到貨可以出', sum.ready + ' 件', cnt.ready + ' 款') + card('在等預購的訂單', Object.keys(people).length + ' 張', d.unpaid ? '含還沒付款的單' : '已付款＋待核帳') + '</div>' +
       '<div class="chips">' + PRE_TABS.map(function (t) { return '<button data-ptab="' + t[0] + '" class="' + (ui.preTab === t[0] ? 'on' : '') + '">' + t[1] + ' ' + (t[0] ? cnt[t[0]] : all.length) + '</button>'; }).join('') +
       '<button data-punpaid class="' + (ui.preUnpaid ? 'on' : '') + '" style="margin-left:auto">' + (ui.preUnpaid ? '☑' : '☐') + ' 含還沒付款的單</button><button data-pvendor class="' + (ui.preVendor ? 'on' : '') + '">依廠商分組</button></div>' +
@@ -460,7 +460,7 @@ h4{font-size:14.5px}
         return vhead + '<div class="o"><div class="h"><span>' + esc(x.vendor || '廠商未知') + (x.vsku ? '・廠商貨號 ' + esc(x.vsku) : '') + (x.cost ? '・成本 ' + x.cost : '') + '</span><span class="badge ' + stName[x.state][0] + '" style="white-space:nowrap;margin-left:6px">' + stName[x.state][1] + (x.state === 'need' ? ' ' + x.need : '') + '</span></div>' +
           '<div class="n">' + esc(x.sku) + ' ' + esc(x.color) + (x.size ? ' / ' + esc(x.size) : '') + '</div><div class="s">' + esc(x.name || '（進貨登記沒有這款，叫貨前先確認品名）') + '</div>' +
           '<div class="pq"><div><b>' + x.want + '</b><span>客人要</span></div><div><b>' + x.onOrder + '</b><span>已叫未到</span></div><div><b>' + (x.noStock ? '—' : x.stock) + '</b><span>' + (x.noStock ? '進貨表沒這款' : '庫存') + '</span></div><div class="' + (x.need ? 'need' : '') + '"><b>' + x.need + '</b><span>還要叫</span></div></div>' +
-          '<div class="pw">' + x.who.map(function (w) { return esc(w.name) + '<i>' + esc(w.id) + (w.qty > 1 ? ' ×' + w.qty : '') + '</i><span class="badge ' + (stCls[w.status] || 'b-gry') + '" style="font-size:11px;padding:0 7px">' + esc(w.status) + '</span>'; }).join('<br>') + '</div>' +
+          '<div class="pw">' + x.who.map(function (w) { return esc(w.name) + '<i>' + esc(w.id || '') + (w.qty > 1 ? ' ×' + w.qty : '') + '</i><span class="badge ' + (stCls[w.status] || 'b-gry') + '" style="font-size:11px;padding:0 7px">' + esc(w.status) + '</span>' + (w.stock ? ' <span class="badge b-yel" style="font-size:11px;padding:0 7px">下單時是現貨</span>' : '') + (w.before ? ' <button data-pgive="' + i + '" data-row="' + w.before + '" style="font-size:12px;padding:2px 9px;border:1px solid #ccc;border-radius:99px;background:#fff;cursor:pointer">已給客人</button>' + (/待確認/.test(w.memo || '') ? '<div style="color:#c0392b">' + esc(w.memo) + '</div>' : '') : ''); }).join('<br>') + '</div>' +
           (x.need ? '<div class="act"><label class="tick" style="flex:1"><input type="checkbox" data-ppick="' + i + '"' + (ui.prePick[i] ? ' checked' : '') + '>要叫這款</label><span class="s">叫 <input type="number" min="1" data-pqty="' + i + '" value="' + (ui.prePick[i] || x.need) + '" style="width:64px;padding:6px;text-align:center"> 件</span></div>' : '') + '</div>';
       }).join('') + '</div>' : '<div class="empty">' + (ui.preTab === 'need' ? '目前沒有要叫的預購 🎉' : '沒有資料') + '</div>') +
       '<div class="pbar"><span class="sp" id="psum"></span><span id="pvend" style="display:flex;flex-wrap:wrap;gap:8px"></span><button class="btn" id="psave">登記成「已訂貨」</button></div>' +
@@ -507,6 +507,15 @@ h4{font-size:14.5px}
     var i = t.getAttribute('data-pqty'), v = parseInt(t.value, 10) || 0, c = document.querySelector('[data-ppick="' + i + '"]');
     if (v > 0) { ui.prePick[i] = v; if (c) c.checked = true; } else { delete ui.prePick[i]; if (c) c.checked = false; }
     preSum();
+  });
+  // 官網前欠的貨交給客人了（12-25）
+  on('[data-pgive]', 'click', function (b) {
+    var x = cache.pre.list[+b.getAttribute('data-pgive')];
+    if (!x || !sure(b, '確定給了？再按一次')) return;
+    busy(b);
+    api('admin_before_done', { row: +b.getAttribute('data-row'), sku: x.sku.split('、')[0], color: x.color }).then(function (r) {
+      toast(r && r.had === false ? '已記錄。店裡沒有這件，當作之前就給過，不用再叫貨' : '已記錄給客人了'); DRAW.preorder();
+    }).catch(function (e) { toast(e.message); unsure(b); });
   });
   on('[data-pcopy]', 'click', function (b) {
     var v = b.getAttribute('data-pcopy'), list = preByVendor(prePicked())[v] || [];
