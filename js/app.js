@@ -925,9 +925,9 @@
       { name: 'LINE Pay', img: 'images/pay/line-pay.jpeg', app: 'LINE Pay', link: 'https://line.me/R/pay/payment?action=reserve&encPath=xcSovENKF7AfP4fFfH9MF1Z0qn4CzDdrHgvLkynC4tZXZ2qlcDZymzdaiIiKMh1s&merchantProvider=LINEPAY' }
     ]
   };
-  // 回報選項：method 是後台認得的付款方式（只有三種，不能改字）；to 是錢進哪個帳戶，和付款時間一起寫進回報內容給店家對帳
+  // 回報選項：method 是後台認得的付款方式（只有三種，不能改字）；to 是錢進哪個帳戶（ask＝另外問客人轉進哪家），和付款時間一起寫進回報內容給店家對帳
   var PAY_METHODS = [
-    { key: 'bot', label: '網銀／ATM 轉帳到台灣銀行', method: '網銀／ATM 轉帳' },
+    { key: 'bot', label: '網銀／ATM 轉帳', method: '網銀／ATM 轉帳', ask: 1 },
     { key: 'ctbc', label: '無卡匯款到中國信託', method: '無卡匯款', to: '中信', time: '存款' },
     { key: 'taishin', label: '無卡匯款到台新銀行', method: '無卡匯款', to: '台新', time: '存款' },
     { key: 'linepay', label: 'LINE Pay', method: 'LINE Pay', time: '付款', name: 1 }
@@ -974,7 +974,8 @@
       '<div class="two" id="payTimeBox" style="grid-template-columns:1fr 1fr" hidden><label><span id="payDayLabel">付款日期</span><select name="payday"><option value="">請選擇</option>' + payDays() + '</select></label>' +
       '<label><span id="payTimeLabel">付款時間</span><input name="paytime" type="time" style="' + PAY_TIME_CSS + '"></label></div>' +
       '<p class="hint" id="payTimeHint" style="margin:-4px 0 0" hidden></p>' +
-      '<label id="payLast5Box" hidden><span id="payLast5Label">轉出帳號末 5 碼</span><input name="last5" inputmode="numeric" maxlength="5" placeholder="5 個數字"></label>' +
+      '<label id="payBankBox" hidden>您轉進哪一個銀行？<select name="paybank"><option value="">請選擇</option><option value="台銀">台灣銀行（帳號尾數 5965）</option><option value="中信">中國信託（帳號尾數 3456）</option><option value="台新">台新銀行（帳號尾數 7210）</option></select></label>' +
+      '<label id="payLast5Box" hidden>您的轉出帳號末 5 碼<input name="last5" inputmode="numeric" maxlength="5" placeholder="5 個數字"></label>' +
       '<label>付款金額<input name="amount" inputmode="numeric" maxlength="7" required value="' + (amount || '') + '"></label>' +
       '<label>備註（選填）<input name="memo" maxlength="40"></label>' +
       '<div class="form-err" id="payErr" role="alert"></div>' +
@@ -991,13 +992,12 @@
       var m = chosen(), $ = function (x) { return document.getElementById(x); };
       $('payNameBox').hidden = !(m && m.name);
       $('payTimeBox').hidden = $('payTimeHint').hidden = !(m && m.time);
-      $('payLast5Box').hidden = !m || !!m.name;
+      $('payBankBox').hidden = $('payLast5Box').hidden = !(m && m.ask);
       if (!m) return;
       if (m.time) {
         $('payDayLabel').textContent = m.time + '日期'; $('payTimeLabel').textContent = m.time + '時間';
         $('payTimeHint').textContent = m.name ? '時間請看 LINE Pay 的付款紀錄。' : '時間請看 ATM 明細表或存款通知。';
       }
-      $('payLast5Label').textContent = m.to ? '用轉帳的才填：帳號末 5 碼' : '轉出帳號末 5 碼';
     }
     form.elements.method.addEventListener('change', function () { document.getElementById('payErr').textContent = ''; syncFields(); });
     syncFields();
@@ -1005,12 +1005,16 @@
       e.preventDefault();
       var f = form.elements, err = document.getElementById('payErr'), m = chosen();
       function show(m, el) { err.textContent = m; if (el) el.focus(); }
-      var id = f.id.value.trim().toUpperCase(), phone = f.phone.value.replace(/[\s-]/g, ''), last5 = m && !m.name ? f.last5.value.trim() : '', memo = [];
+      var id = f.id.value.trim().toUpperCase(), phone = f.phone.value.replace(/[\s-]/g, ''), last5 = m && m.ask ? f.last5.value.trim() : '', memo = [];
       var amount = Number(f.amount.value.replace(/[^\d]/g, ''));
       if (!/^TM\d{9}$/.test(id)) return show('訂單編號格式不對，例如 TM261210001', f.id);
       if (!/^09\d{8}$/.test(phone)) return show('手機號碼請填下單時的 09 開頭 10 碼', f.phone);
       if (!m) return show('請選付款方式', f.method);
       if (m.to) memo.push('存到' + m.to);
+      if (m.ask) {
+        if (!f.paybank.value) return show('請選您轉進哪一個銀行', f.paybank);
+        memo.push('轉到' + f.paybank.value);
+      }
       if (m.name) {
         var pn = f.payname.value.trim();
         if (!pn) return show('請填您在 LINE Pay 上的名稱', f.payname);
