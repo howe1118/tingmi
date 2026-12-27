@@ -1153,7 +1153,7 @@
         var o = res.order; o.phone = phone;
         out.innerHTML = '<ul class="m-orders"><li><div class="mo-head"><b>' + esc(o.id) + '</b><span class="st-chip">' + esc(o.status) + '</span></div>' +
           '<small>' + esc(o.date) + (o.total ? '｜應付 ' + money(o.total) : '') + (o.pickup ? (o.payAtStore ? '｜門市自取・到店付款' : '｜門市自取') : '｜取貨：7-11 ' + esc(o.store)) + '</small>' + mergeLine(o) + progressHtml(o) +
-          '<small>' + o.items.map(function (it) { return esc(it.name) + ' #' + esc(it.sku) + '｜' + esc(it.label) + '｜' + esc(it.type) + ' × ' + it.qty; }).join('<br>') + '</small>' +
+          '<small>' + o.items.map(function (it) { return esc(it.name) + (it.sku === '臨時' ? '' : ' #' + esc(it.sku) + '｜' + esc(it.label)) + '｜' + esc(it.type) + ' × ' + it.qty; }).join('<br>') + '</small>' +
           (o.shipText && /先寄|一起寄/.test(o.shipText) ? '<small>' + esc(o.shipText) + '</small>' : '') + '</li></ul>';
       }).catch(function () { btn.disabled = false; btn.textContent = '查詢'; err.textContent = '網路不穩，請再按一次'; });
     });
@@ -1173,6 +1173,7 @@
       '<p class="cart-note">客人在 LINE 結單時填這裡：先選哪位主播的客人，再填她賣出的商品。同一位客人在兩位主播都有喊單，按「＋ 併單」再加一區。最後成立一張訂單，運費一起算，業績照每件分給各自的主播。</p>' +
       '<form class="checkout" id="sForm" novalidate>' +
       '<div id="sGroups"></div><button type="button" class="btn ghost block" id="sMerge">＋ 併單（另一位主播）</button>' +
+      '<div id="sTemps"></div><button type="button" class="btn ghost block" id="sAddTemp">＋ 臨時商品（沒上架的東西）</button>' +
       '<datalist id="sSkus">' + visible().map(function (p) { return '<option value="' + esc(p.sku) + '">' + esc(p.name) + '</option>'; }).join('') + '</datalist>' +
       '<label>優惠碼（選填）<input name="coupon" maxlength="20" autocapitalize="characters"></label>' +
       '<fieldset class="ship" id="sShip" hidden><legend>這位客人現貨和預購都有，要怎麼寄？</legend>' +
@@ -1208,7 +1209,7 @@
       });
       return;
     }
-    var a = staffAuth(), form = document.getElementById('sForm'), groups = document.getElementById('sGroups');
+    var a = staffAuth(), form = document.getElementById('sForm'), groups = document.getElementById('sGroups'), temps = document.getElementById('sTemps');
     document.getElementById('sOut').addEventListener('click', function () { localStorage.removeItem(STAFF_KEY); route(); });
     var staffOpts = Object.keys(STAFF).map(function (k) { return '<option>' + esc(STAFF[k]) + '</option>'; }).join('');
     function addRow(box) {
@@ -1264,7 +1265,22 @@
         var m = vStatus(p, v).mode; if (m === 'stock' && row.querySelector('.s-topre') && row.querySelector('.s-topre').checked) m = 'preorder';
         if (m === 'stock') st = true; else if (m === 'preorder') pre = true;
       });
+      if (tempRows().some(function (r) { return r.name; })) st = true; // 臨時商品在店裡，當現貨
       return st && pre;
+    }
+    // 臨時商品：沒進貨、沒上架，直接打名稱和售價；不算業績、不扣庫存
+    function tempRows() {
+      return [].map.call(temps.querySelectorAll('.s-item'), function (d) {
+        return { name: d.querySelector('.t-name').value.trim(), price: d.querySelector('.t-price').value.trim(), qty: d.querySelector('.t-qty').value.trim() };
+      });
+    }
+    function addTemp() {
+      if (!temps.children.length) temps.innerHTML = '<div class="s-group"><div class="s-ghead"><b>臨時商品</b></div><small class="muted">直接打名稱和售價，不用貨號。會算進這張訂單的金額和出貨，但不算業績、不扣庫存。</small><div class="s-items"></div></div>';
+      var d = document.createElement('div'); d.className = 's-item'; d.style.gridTemplateColumns = '1fr 84px 56px 28px';
+      d.innerHTML = '<input class="t-name" maxlength="30" placeholder="名稱" aria-label="臨時商品名稱"><input class="t-price" type="number" min="1" max="99999" inputmode="numeric" placeholder="售價" aria-label="每件售價">' +
+        '<input class="t-qty" type="number" min="1" max="99" value="1" inputmode="numeric" aria-label="數量"><button type="button" class="link s-del" aria-label="刪除">✕</button>';
+      temps.querySelector('.s-items').appendChild(d);
+      return d;
     }
     function updShip() {
       var pv = form.elements.pickup.value, show = isMixed() && pv !== 'store' && pv !== 'storepay';
@@ -1282,6 +1298,14 @@
       updShip();
     });
     document.getElementById('sMerge').addEventListener('click', function () { addGroup().querySelector('.s-ref').focus(); });
+    document.getElementById('sAddTemp').addEventListener('click', function () { addTemp().querySelector('.t-name').focus(); });
+    temps.addEventListener('input', updShip);
+    temps.addEventListener('click', function (e) {
+      if (!e.target.classList.contains('s-del')) return;
+      e.target.closest('.s-item').remove();
+      if (!temps.querySelector('.s-item')) temps.innerHTML = '';
+      reqId = ''; updShip();
+    });
     addGroup();
     var reqId = '';
     form.addEventListener('input', function () { reqId = ''; });
@@ -1321,6 +1345,13 @@
         });
         if (count && !refSel) bad = bad || '第 ' + (gi + 1) + ' 區還沒選是哪位主播的客人';
         if (count && refSel && refSel !== '-' && refs.indexOf(refSel) < 0) refs.push(refSel);
+      });
+      tempRows().forEach(function (t) {
+        if (!t.name && !t.price) return;
+        if (!t.name) bad = bad || '臨時商品還沒填名稱';
+        else if (!/^\d+$/.test(t.price) || !(+t.price > 0)) bad = bad || '臨時商品「' + t.name + '」請填售價';
+        else if (!/^\d+$/.test(t.qty) || !(+t.qty > 0 && +t.qty <= 99)) bad = bad || '臨時商品「' + t.name + '」的數量要在 1～99 之間';
+        else items.push({ temp: true, name: t.name, price: +t.price, qty: +t.qty });
       });
       var c = { name: f.name.value.trim(), phone: f.phone.value.replace(/[\s-]/g, ''), storeName: f.storeName.value.trim(), storeId: f.storeId.value.trim(), email: f.email.value.trim(), note: f.note.value.trim() };
       if (!bad && !items.length) bad = '請至少填一件商品';
