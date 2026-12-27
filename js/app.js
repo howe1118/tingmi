@@ -1241,7 +1241,9 @@
         var s = vStatus(p, v); if (s.mode === 'off') return '';
         return '<option value="' + esc(v.label) + '"' + (s.mode === 'soldout' ? ' disabled' : '') + '>' + esc(v.label) + '（' + (s.mode === 'stock' ? '現貨 ' + s.qty : s.mode === 'soldout' ? '售完' : '預購') + '）</option>';
       }).join('');
-      info.textContent = p.name + '｜' + money(p.price) + (p.livePrice ? '｜直播價 ' + money(p.livePrice) : '');
+      // p.price 會因為這台電腦開過主播連結而變成直播價／推薦價；代客下單固定顯示沒勾「用直播價」時的價格
+      var shop = p.shopPrice || p.price;
+      info.textContent = p.name + '｜' + (p.shopList ? '優惠價 ' + money(shop) + '（原價 ' + money(p.shopList) + '）' : '原價 ' + money(shop)) + (p.livePrice ? '｜直播價 ' + money(p.livePrice) : '');
     }
     // 選到現貨規格才出現「這件改成預購」（小魚 12-19 要的：有現貨也能當預購賣）
     function rowMode(row) {
@@ -1784,7 +1786,7 @@
       var price = sp.price, listPrice = sp.listPrice > sp.price ? sp.listPrice : 0, tag = '', lv = sp.live || null;
       if (REF && sp.refPrice > 0 && sp.refPrice < price) { listPrice = listPrice || price; price = sp.refPrice; tag = REF.name + ' 推薦價'; }
       if (LIVE && lv && lv.price > 0 && lv.price < price && liveOn()) { listPrice = listPrice || price; price = lv.price; tag = '直播價'; }
-      return { sku: sp.sku, name: sp.name, category: sp.category, price: price, priceTag: tag, listPrice: listPrice,
+      return { sku: sp.sku, name: sp.name, category: sp.category, price: price, priceTag: tag, listPrice: listPrice, shopPrice: sp.price, shopList: sp.listPrice > sp.price ? sp.listPrice : 0,
         isLive: !!lv, liveNo: lv ? lv.no || 0 : 0, livePrice: lv ? lv.price || 0 : 0, desc: sp.desc || '', eta: sp.eta || '', sizeChart: sp.sizeChart || '', fit: sp.fit || '', by: sp.by || [], cover: hp && hp.length ? 1 : sp.cover || 1, colors: colors, sizes: sizes, variants: variants, photos: photos };
     });
     INV = inv;
