@@ -802,7 +802,7 @@ h4{font-size:14.5px}
       '<div><label class="f">廠商</label><input data-lf="vendor" list="lsven" value="' + esc(f.vendor || '') + '"><datalist id="lsven">' + d.vendors.map(function (v) { return '<option value="' + esc(v) + '">'; }).join('') + '</datalist></div></div>' +
       '<div class="row2">' + inp('vsku', '廠商貨號') + (d.canCost ? inp('cost', '成本（只有店主看得到）', 'inputmode="numeric"') : '<div><label class="f">成本</label><div class="muted" style="padding:10px 0">由店主之後補</div></div>') + '</div>' +
       '<div class="row2">' + inp('price', '售價', 'inputmode="numeric"') + inp('live', '直播價', 'inputmode="numeric"') + '</div>' +
-      '<div class="row2">' + inp('special', '優惠價（選填）', 'inputmode="numeric"') + '<div><label class="f">負責主播（選填）</label><select data-lf="host">' + ['', '庭庭', 'ㄗㄗ'].map(function (h) { return '<option value="' + h + '"' + (f.host === h ? ' selected' : '') + '>' + (h || '—') + '</option>'; }).join('') + '</select></div></div>' +
+      '<div class="row2">' + inp('special', '優惠價（選填）', 'inputmode="numeric"') + '<div><label class="f">負責主播（選填）</label>' + hostSel('data-lf="host"', f.host) + '</div></div>' +
       '<div class="row2"><div><label class="f">預購截止（選填）</label><input type="date" data-lf="preEnd" value="' + esc(f.preEnd || '') + '"></div><div><label class="f">整款下架時間（選填）</label><input type="date" data-lf="offAt" value="' + esc(f.offAt || '') + '"></div></div>' +
       '<div class="muted" style="margin-top:4px">預購截止：過了這天預購的規格自動下架，現貨照賣、賣完顯示售完。整款下架：那天 23:59 整款下架，現貨也不賣</div></div>' +
       '<div class="box"><h3>2　顏色、尺寸、件數</h3><div class="row2">' + inp('colors', '顏色（空格分開，例：黑 白 紅）', 'id="lscol"') + inp('sizes', '尺寸（沒分尺寸打 F，例：S M L）', 'id="lssz"') + '</div>' + grid + '</div>' +
@@ -952,6 +952,13 @@ h4{font-size:14.5px}
   });
 
   // ---------- 商品與庫存 ----------
+  // 負責人下拉：兩人都推存成「庭庭、ㄗㄗ」（官網後台用頓號拆開）；表格裡若有其他寫法，照原樣留一個選項，不會被清掉
+  function hostSel(attr, cur) {
+    cur = cur || '';
+    var opts = [['', '（沒有）'], ['庭庭', '庭庭'], ['ㄗㄗ', 'ㄗㄗ'], ['庭庭、ㄗㄗ', '兩人都推']];
+    if (!opts.some(function (o) { return o[0] === cur; })) opts.push([cur, cur]);
+    return '<select ' + attr + '>' + opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === cur ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select>';
+  }
   DRAW.products = function () { load('商品與庫存', 'admin_products', { q: ui.prodQ || '' }, function (d) { cache.prod = d; renderProducts(); }); };
   function renderProducts() {
     var d = cache.prod;
@@ -1019,7 +1026,7 @@ h4{font-size:14.5px}
     if (!ed.classList.contains('hide')) { ed.classList.add('hide'); return; }
     var sel = function (k, opts) { return '<select data-f="' + k + '">' + opts.map(function (o) { return '<option' + (o === (p.f[k] || '') ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select>'; };
     ed.innerHTML = '<div class="row2">' + cache.prod.fields.map(function (k) {
-      var input = k === '上架' || k === '售完轉預購' ? sel(k, ['', '是', '否']) : k === '分類' ? sel(k, [''].concat(cache.prod.categories)) :
+      var input = k === '上架' || k === '售完轉預購' ? sel(k, ['', '是', '否']) : k === '分類' ? sel(k, [''].concat(cache.prod.categories)) : k === '負責人' ? hostSel('data-f="負責人"', p.f[k]) :
         '<input data-f="' + k + '" value="' + esc(p.f[k] || '') + '"' + (/價/.test(k) ? ' inputmode="numeric"' : '') + (/優惠(開始|結束)/.test(k) ? ' placeholder="2026/12/31"' : '') + (k === '預購截止' ? ' placeholder="例 2027/1/15，空白＝不截止"' : '') + (k === '下架時間' ? ' placeholder="例 2027/1/31，整款下架"' : '') + '>';
       return '<div><label class="f">' + esc(k) + '</label>' + input + '</div>';
     }).join('') + '</div><button class="btn full" data-psave>儲存商品</button>' +
@@ -1384,7 +1391,7 @@ h4{font-size:14.5px}
       admin_orders: { canEdit: me.role === 'owner', counts: { '待核帳': 3, '待付款': 9, '已付款': 31, '已出貨': 120, '已取消': 14 }, list: [
         { id: 'TM261219011', made: '12/19 14:02', status: '待核帳', name: '王小姐', phone: '0911000222', ship: '7-11 取貨', store: '中友', goods: 1220, fee: 60, disc: 0, credit: 0, due: 1280, report: '轉帳 末五碼 32871', reportAt: '12/19 14:30', items: ['2447 燕麥 F ×1', '9676 黑 S ×1【預購】'] },
         { id: 'TM261219008', made: '12/19 12:40', status: '待核帳', name: '陳小姐', phone: '0922000333', ship: '7-11 取貨', store: '一中', goods: 830, fee: 60, disc: 0, credit: 0, due: 890, report: 'LINE Pay', reportAt: '12/19 13:05', items: ['8835 卡 M ×1'], ref: '庭庭' }] },
-      admin_products: { canEdit: me.role === 'owner', categories: ['上衣', '洋裝', '外套', '褲子', '裙子', '套裝', '鞋子'], fields: ['商品名稱', '分類', '售價', '優惠價', '優惠開始', '優惠結束', '直播價', '推薦價', '上架', '今天直播', '售完轉預購', '預購截止', '下架時間'], list: [
+      admin_products: { canEdit: me.role === 'owner', categories: ['上衣', '洋裝', '外套', '褲子', '裙子', '套裝', '鞋子'], fields: ['商品名稱', '分類', '售價', '優惠價', '優惠開始', '優惠結束', '直播價', '推薦價', '上架', '今天直播', '售完轉預購', '負責人', '預購截止', '下架時間'], list: [
         { sku: '2447', photos: 4, stock: 6, f: { '商品名稱': '半高領抓皺內刷絨打底衣', '分類': '上衣', '售價': '450', '直播價': '390', '上架': '是', '售完轉預購': '是' }, variants: [{ label: '燕麥 / F', mode: '現貨', qty: 2 }, { label: '杏 / F', mode: '現貨', qty: 4 }, { label: '黑 / F', mode: '預購', qty: 0 }] },
         { sku: '8835', photos: 2, stock: 3, f: { '商品名稱': '羊羔絨單扣短褲', '分類': '褲子', '售價': '490', '優惠價': '450', '上架': '是' }, variants: [{ label: '卡 / M', mode: '現貨', qty: 3 }, { label: '黑 / L', mode: '現貨', qty: 0 }] }] },
       admin_purchase: { waiting: 186, scans: [{ code: '6669-BK-M', result: '✓ 6669 黑 M 到 2/3', at: '12/19 15:10' }], list: [
