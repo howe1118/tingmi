@@ -255,11 +255,21 @@
       setTimeout(send, 1500); // 等頁面先顯示，不拖慢開啟速度
     } catch (e) { }
   })();
-  function viewStaff(code) {
+  // 依分類按鈕篩選（現貨＝有現貨的款；空白＝全部）
+  function inCat(p, cat) {
+    if (cat === '現貨') { var s = pStatus(p); return s === 'stock' || s === 'mixed'; }
+    return !cat || p.category === cat;
+  }
+  function viewStaff(code, cat) {
     var name = STAFF[code];
     if (!name) return viewHome();
-    var list = visible().filter(function (p) { return (p.by || []).indexOf(name) >= 0; });
-    return liveSection(false) + '<section class="section staff-head"><div class="section-head"><h1>' + esc(name) + ' 推薦<span class="en">Picks</span></h1><a href="#/shop">逛全部商品</a></div>' +
+    var all = visible(), mine = all.filter(function (p) { return (p.by || []).indexOf(name) >= 0; });
+    // 這一頁的商品（直播＋推薦）有哪些分類才列哪些按鈕，點了留在主播頁
+    var pool = all.filter(function (p) { return p.isLive || mine.indexOf(p) >= 0; });
+    var list = mine.filter(function (p) { return inCat(p, cat); }), live = liveSection(false, cat);
+    var nav = pool.length ? chips(cat, '#/by/' + code, function (c) { return c === cat || pool.some(function (p) { return inCat(p, c); }); }) : '';
+    if (cat && !list.length) return nav + (live || '<p class="empty">' + esc(name) + ' 這裡目前沒有' + esc(cat) + '的商品，<a href="#/by/' + code + '">看 ' + esc(name) + ' 的全部款式</a>。</p>');
+    return nav + live + '<section class="section staff-head"><div class="section-head"><h1>' + esc(name) + ' 推薦<span class="en">Picks</span></h1><a href="#/shop">逛全部商品</a></div>' +
       '<p class="cart-note">' + esc(name) + ' 在 IG 介紹的款式都在這裡，直接選顏色尺寸加入購物車就能下單。</p></section>' +
       (list.length ? grid(list) : '<p class="empty">商品整理中，先看看<a href="#/shop">全部商品</a>。</p>');
   }
@@ -267,8 +277,8 @@
   function viewLive() { return liveSection(true) || '<section class="section live-head"><div class="section-head"><h1>直播專區<span class="en">Live</span></h1><a href="#/shop">逛全部商品</a></div></section>' +
       '<p class="empty">今天直播的商品還在整理中，開播後重新整理就會出現。<br>先看看<a href="#/shop">全部商品</a>。</p>'; }
   // 今天直播的商品區塊；沒有直播商品時回傳空字串
-  function liveSection(asPage) {
-    var list = visible().filter(function (p) { return p.isLive; }).sort(function (a, b) { return (a.liveNo || 999) - (b.liveNo || 999); });
+  function liveSection(asPage, cat) {
+    var list = visible().filter(function (p) { return p.isLive && inCat(p, cat); }).sort(function (a, b) { return (a.liveNo || 999) - (b.liveNo || 999); });
     var s = LIVE_STATE, on = liveOn(), host = REF ? REF.name : '';
     var liveUrl = (REF && (CFG.staffLive || {})[REF.code]) || CFG.liveUrl;
     var banner = !on ? '目前沒有直播<br><small>開播後直播價會自動出現，這頁每分鐘自動更新</small>'
@@ -330,8 +340,11 @@
     if (!list.length) return '<p class="empty">找不到符合的商品。<br>可以私訊官方 LINE <a href="' + LINE_URL + '" target="_blank" rel="noopener"><b>@tingmi20</b></a> 問問看。</p>';
     return '<div class="grid">' + list.map(card).join('') + '</div>';
   }
-  function chips(active) {
-    var all = [['全部', '#/shop'], ['現貨', '#/shop/現貨']].concat(CATEGORIES.map(function (c) { return [c, '#/shop/' + encodeURIComponent(c)]; }));
+  // base：按鈕連到哪一頁（預設全部商品頁）；has：只列出有商品的分類
+  function chips(active, base, has) {
+    base = base || '#/shop';
+    var all = [['全部', base]].concat(['現貨'].concat(CATEGORIES).filter(function (c) { return !has || has(c); })
+      .map(function (c) { return [c, base + '/' + encodeURIComponent(c)]; }));
     return '<div class="chips" role="tablist">' + all.map(function (a) {
       var on = (active || '全部') === a[0];
       return '<a class="chip' + (on ? ' on' : '') + '" href="' + a[1] + '"' + (on ? ' aria-current="true"' : '') + '>' + esc(a[0]) + '</a>';
@@ -399,8 +412,7 @@
 
   function viewShop(cat) {
     var list = visible();
-    if (cat === '現貨') list = list.filter(function (p) { var s = pStatus(p); return s === 'stock' || s === 'mixed'; });
-    else if (cat) list = list.filter(function (p) { return p.category === cat; });
+    if (cat) list = list.filter(function (p) { return inCat(p, cat); });
     return chips(cat) +
       '<div class="section" style="padding-top:6px"><div class="section-head"><h2>' + esc(cat || '全部商品') +
       '<span class="en">' + esc(cat === '現貨' ? 'In Stock' : cat ? CAT_EN[cat] : 'All') + '</span></h2><span class="muted" style="font-size:13px">' + list.length + ' 款</span></div></div>' +
@@ -1667,7 +1679,7 @@
       if (markLive() && LAST_RES) applySheet(LAST_RES);
       tab = 'home'; app.innerHTML = viewLive(); title = '直播專區｜TingMi 庭秘';
     } else if (parts[0] === 'by' && parts[1]) {
-      tab = 'home'; app.innerHTML = viewStaff(String(parts[1]).toLowerCase()); title = (STAFF[String(parts[1]).toLowerCase()] || '') + ' 推薦｜TingMi 庭秘';
+      tab = 'home'; app.innerHTML = viewStaff(String(parts[1]).toLowerCase(), (CATEGORIES.indexOf(parts[2]) >= 0 || parts[2] === '現貨') ? parts[2] : ''); title = (STAFF[String(parts[1]).toLowerCase()] || '') + ' 推薦｜TingMi 庭秘';
     } else if (parts[0] === 'shop') {
       var cat = (CATEGORIES.indexOf(parts[1]) >= 0 || parts[1] === '現貨') ? parts[1] : '';
       tab = 'shop'; app.innerHTML = viewShop(cat); title = (cat || '全部商品') + '｜TingMi 庭秘';
