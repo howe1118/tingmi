@@ -688,7 +688,7 @@
       '<div id="creditBox">' + (MEMBER ? '' : '<p class="cart-note">有購物金嗎？<a href="#/member" id="creditLogin"><u>登入會員</u></a>後可以在這裡折抵。</p>') + '</div>' +
       (pr.next ? '<p class="cart-note free">' + esc(pr.next) + '</p>' : '') +
       (ship ? '<p class="cart-note free">再買 ' + money(SETTINGS.shipFree - (total - pr.discount)) + ' 就免運（折扣後滿 ' + money(SETTINGS.shipFree) + ' 免運）</p>' : '') +
-      (curPeriod() ? '<p class="cart-note">' + mergeText() + '結帳時可以選「要併單」：同一期、同一支手機選了併單的訂單會等這期結束一起寄，運費合併計算。送出後會顯示實際運費。</p>' : '') +
+      (curPeriod() ? '<p class="cart-note">' + mergeText() + '這期已經買過的話，結帳選「要併單」會直接加進原本那張訂單，等這期結束一起寄，運費合併計算。</p>' : '') +
       '<div class="coupon" id="couponBox">' + (COUPON
         ? '<span>已使用優惠碼 <b>' + esc(COUPON.code) + '</b>（' + (COUPON.type === 'rate' ? zhe(COUPON.off) : '折 ' + money(COUPON.off)) + (COUPON.min ? '，滿 ' + money(COUPON.min) + ' 可用' : '') + (COUPON.skus && COUPON.skus.length ? '，限 #' + esc(COUPON.skus.join('、#')) : '') + '）</span><button type="button" class="link" id="couponDel">取消</button>'
         : '<input id="couponIn" maxlength="30" placeholder="有優惠碼嗎？" autocapitalize="characters"><button type="button" class="btn ghost" id="couponBtn">使用</button>') +
@@ -832,6 +832,8 @@
       var sp = document.getElementById('mergeSplit'); if (sp) sp.hidden = !(document.getElementById('splitBox') && f.ship && f.ship.value === 'separate');
     }
     syncMergeBox();
+    bindMergeCheck(form, function () { var f = form.elements; return { phone: f.phone.value.replace(/[\s-]/g, ''), mergeId: f.mergeId ? f.mergeId.value.trim().toUpperCase() : '', token: MEMBER ? MEMBER.token : '' }; },
+      function () { var g = document.getElementById('cartGrand'); return g ? +g.dataset.goods : null; });
     form.addEventListener('submit', function (e) {
       e.preventDefault();
       var f = form.elements, err = document.getElementById('formErr');
@@ -845,6 +847,8 @@
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.value.trim())) return show('請填寫正確的 Email，出貨通知會寄到這裡', f.email);
       var mbx = document.getElementById('mergeBox');
       if (mbx && !mbx.hidden && !f.merge.value) return show('請選擇要不要併單', document.querySelector('input[name=merge]'));
+      var mid = mbx && !mbx.hidden && f.merge.value === 'yes' && f.mergeId ? f.mergeId.value.trim().toUpperCase() : '';
+      if (mid && !/^TM\d{9}(-\d{1,2})?$/.test(mid)) return show('原訂單編號格式不對，例如 TM261224005；這期第一次買請空白', f.mergeId);
       if (!f.agree.checked) return show('請先勾選同意個資使用說明', f.agree);
       var lvl = cartLines().filter(function (l) { return l.ok && l.p.priceTag === '直播價'; });
       if (lvl.length && !MEMBER) { sessionStorage.setItem('tingmi_back', '#/cart'); return show('直播價商品要先登入會員才能結帳，請按上面的「登入／註冊會員」。'); }
@@ -864,7 +868,7 @@
           items: ok.map(function (l) { return { sku: l.p.sku, label: l.v.label, qty: l.it.qty }; }),
           customer: { name: f.name.value.trim(), phone: phone, storeName: f.storeName.value.trim(), storeId: f.storeId.value.trim(), email: f.email.value.trim(), note: f.note.value.trim() },
           ref: REF ? REF.name : '', live: LIVE, token: MEMBER ? MEMBER.token : '',
-          pickup: pickup ? 'store' : '', merge: mbx && !mbx.hidden ? f.merge.value : '', shipTogether: f.ship && !pickup ? f.ship.value : 'together', payment: f.payment.value || 'transfer', agree: true, requestId: reqId,
+          pickup: pickup ? 'store' : '', merge: mbx && !mbx.hidden ? f.merge.value : '', mergeId: mid, shipTogether: f.ship && !pickup ? f.ship.value : 'together', payment: f.payment.value || 'transfer', agree: true, requestId: reqId,
           coupon: COUPON ? COUPON.code : '', useCredit: creditUse() > 0
         })
       }).then(function (r) { return r.json(); }).then(function (res) {
@@ -886,25 +890,26 @@
     if (!o || o.id !== id) return '<p class="empty">找不到這筆訂單資訊。<br>有問題請私訊官方 LINE @tingmi20。</p>';
     var text = '您好，我在官網下單了，訂單編號：' + o.id + '\n' + o.items.map(function (it, i) {
       return (i + 1) + '. ' + it.name + ' #' + it.sku + '｜' + it.label + '｜× ' + it.qty;
-    }).join('\n') + (o.discount ? '\n折扣：-' + money(o.discount) : '') + '\n應付金額：' + money(o.grand != null ? o.grand : o.total) + (o.shipping > 0 ? '（含運費 ' + money(o.shipping) + '）' : '') + (o.merged ? '\n和 ' + o.merged.with.join('、') + ' 併單，同一箱寄出' : '');
-    return '<div class="done"><div class="done-mark" aria-hidden="true">✓</div><h1>訂單已送出</h1>' +
-      '<p>訂單編號 <b class="oid">' + esc(o.id) + '</b></p>' +
-      (o.grand != null && o.grand <= 0 && o.credit ? '<p class="status-line">目前狀態：<b class="st-chip">已付款</b></p><p class="cart-note">這張已用購物金全額折抵，不用再付款，我們會盡快安排。</p>' :
+    }).join('\n') + (o.discount ? '\n折扣：-' + money(o.discount) : '') + '\n應付金額：' + money(o.grand != null ? o.grand : o.total) + (o.shipping > 0 ? '（含運費 ' + money(o.shipping) + '）' : '') + (o.addon ? '\n加買，併進原訂單 ' + o.addon.root : o.merged ? '\n和 ' + o.merged.with.join('、') + ' 併單，同一箱寄出' : '');
+    return '<div class="done"><div class="done-mark" aria-hidden="true">✓</div><h1>' + (o.addon ? '已加進原訂單' : '訂單已送出') + '</h1>' +
+      (o.addon ? '<div class="merge-note">這次買的 ' + o.addon.qty + ' 件已加進訂單 <b>' + esc(o.addon.root) + '</b>，' + (o.addon.direct ? '兩次合起來付一次就好。' : '前一次的款項已付（或核對中），這次只要補差額。逾期沒補只會取消這次加買的商品，原本的照常寄出。') + '</div>' : '') +
+      '<p>' + (o.addon && !o.addon.direct ? '補款編號' : '訂單編號') + ' <b class="oid">' + esc(o.id) + '</b></p>' +
+      (o.grand != null && o.grand <= 0 && (o.credit || o.addon) ? '<p class="status-line">目前狀態：<b class="st-chip">已付款</b></p><p class="cart-note">' + (o.credit ? '這張已用購物金全額折抵，' : '合併後滿額免運，') + '不用再付款' + (o.grand < 0 ? '；多付的 ' + money(-o.grand) + ' 我們會再跟您確認怎麼退' : '，我們會盡快安排') + '。</p>' :
       '<p class="status-line">目前狀態：<b class="st-chip">待付款</b>' + (o.deadline ? '　付款期限：<b>' + esc(o.deadline) + '</b>' : '') + '</p>' +
-      '<p class="cart-note">商品已為您保留，請在期限內付款並回報；逾期未付款，訂單不成立。應付金額以本頁與後台計算為準。</p>') +
+      '<p class="cart-note">商品已為您保留，請在期限內付款並回報；' + (o.addon && !o.addon.direct ? '逾期未付款，這次加買的商品會取消。' : '逾期未付款，訂單不成立。') + '應付金額以本頁與後台計算為準。</p>') +
       '<ul class="done-list">' + o.items.map(function (it) {
         return '<li><span>' + esc(it.name) + ' #' + esc(it.sku) + '<br><small>' + esc(it.label) + '｜' + (it.type === 'stock' ? '現貨' : '預購') + '｜× ' + it.qty + '</small></span><b>' + money(it.subtotal) + '</b></li>';
       }).join('') + '</ul>' +
       '<div class="cart-sum sub"><span>商品合計</span><b>' + money(o.total) + '</b></div>' +
       discountRows({ parts: o.discounts || [] }) +
       (o.pickup ? '<div class="merge-note">門市自取：' + PICKUP_ADDR + '。付款確認後幫您保留 ' + (SETTINGS.pickupDays || 7) + ' 天，到店報訂單編號或手機取貨。</div>' : '') +
-      (o.merged ? '<div class="merge-note">已和 <b>' + esc(o.merged.with.join('、')) + '</b> 併單（' + esc(o.merged.period) + '），同一箱寄出，運費合併計算。</div>' : '') +
-      (o.mergeOpt === 'yes' ? '<div class="merge-note">您選了<b>併單</b>：這張會等' + esc(o.mergeUntil) + '後，和同期選併單的訂單一起寄出。</div>' : o.mergeOpt === 'no' ? '<div class="merge-note">您選了<b>不併單</b>：確認付款後就安排出貨。</div>' : '') +
+      (o.merged && !o.addon ? '<div class="merge-note">已和 <b>' + esc(o.merged.with.join('、')) + '</b> 併單（' + esc(o.merged.period) + '），同一箱寄出，運費合併計算。</div>' : '') +
+      (o.addon ? '' : o.mergeOpt === 'yes' ? '<div class="merge-note">您選了<b>併單</b>：這張會等' + esc(o.mergeUntil) + '後，和同期選併單的訂單一起寄出。</div>' : o.mergeOpt === 'no' ? '<div class="merge-note">您選了<b>不併單</b>：確認付款後就安排出貨。</div>' : '') +
       (o.grand != null ? '<div class="cart-sum sub' + (o.shipping < 0 ? ' disc' : '') + '"><span>' + (o.shipping < 0 ? '併單折抵已付運費' : '運費') + '</span><b>' + shipText(o.shipping, o.merged) + '</b></div>' +
-        '<div class="cart-sum"><span>應付金額</span><b>' + money(o.grand) + '</b></div>' : '') +
+        '<div class="cart-sum"><span>應付金額</span><b>' + money(Math.max(0, o.grand)) + '</b></div>' : '') +
       (o.mixed ? '<p class="cart-note">寄送方式：' + (o.shipTogether ? '一起寄（等預購到貨，同一箱寄出）' : '分開寄（現貨先寄，預購到貨再寄第二箱，運費已含加收 ' + money(o.splitFee || SETTINGS.splitFee) + '）') + '</p>' : '') +
       (o.mergeOpt === 'yes' ? '' : '<p class="cart-note">現貨一週內出貨' + (o.items.some(function (it) { return it.type !== 'stock'; }) ? '，預購' + esc(o.items.filter(function (it) { return it.type !== 'stock'; }).map(function (it) { return etaOf(bySku(it.sku)); }).filter(function (x, i, a) { return a.indexOf(x) === i; }).join('、')) + '（付款後開始計算）' : '') + '。</p>') +
-      (o.grand != null && o.grand <= 0 && o.credit ? '' : payInfo(o.grand != null ? o.grand : o.total) +
+      (o.grand != null && o.grand <= 0 && (o.credit || o.addon) ? '' : payInfo(o.grand != null ? o.grand : o.total) +
       payForm(o.id, o.phone || '', o.grand != null ? o.grand : o.total)) +
       '<a class="btn ghost block" href="#/track?id=' + encodeURIComponent(o.id) + '" style="margin-top:14px">之後查訂單進度</a>' +
       '<button type="button" class="btn ghost block" id="doneLine" style="margin-top:8px">有問題？傳訂單給官方 LINE</button>' +
@@ -966,7 +971,7 @@
   var PAY_TIME_CSS = 'width:100%;min-width:0;min-height:46px;box-sizing:border-box;border-radius:10px;border:1px solid var(--line);background:#fff;padding:10px 12px;font:inherit;font-size:16px;font-weight:400;color:var(--ink);-webkit-appearance:none;appearance:none';
   function payForm(id, phone, amount) {
     return '<form class="checkout payform" id="payForm" novalidate><h3>付款完成後，請按這裡回報</h3>' +
-      '<div class="two"><label>訂單編號<input name="id" maxlength="11" required placeholder="TM開頭" value="' + esc(id || '') + '"></label>' +
+      '<div class="two"><label>訂單編號<input name="id" maxlength="14" required placeholder="TM開頭" value="' + esc(id || '') + '"></label>' +
       '<label>下單手機<input name="phone" type="tel" inputmode="numeric" maxlength="12" required placeholder="09xxxxxxxx" value="' + esc(phone || '') + '"></label></div>' +
       '<label>付款方式<select name="method" required><option value="">請選擇</option>' +
       PAY_METHODS.map(function (m) { return '<option value="' + m.key + '">' + m.label + '</option>'; }).join('') + '</select></label>' +
@@ -1007,7 +1012,7 @@
       function show(m, el) { err.textContent = m; if (el) el.focus(); }
       var id = f.id.value.trim().toUpperCase(), phone = f.phone.value.replace(/[\s-]/g, ''), last5 = m && m.ask ? f.last5.value.trim() : '', memo = [];
       var amount = Number(f.amount.value.replace(/[^\d]/g, ''));
-      if (!/^TM\d{9}$/.test(id)) return show('訂單編號格式不對，例如 TM261210001', f.id);
+      if (!/^TM\d{9}(-\d{1,2})?$/.test(id)) return show('訂單編號格式不對，例如 TM261210001', f.id);
       if (!/^09\d{8}$/.test(phone)) return show('手機號碼請填下單時的 09 開頭 10 碼', f.phone);
       if (!m) return show('請選付款方式', f.method);
       if (m.to) memo.push('存到' + m.to);
@@ -1069,11 +1074,53 @@
     var cp = curPeriod(); if (!cp) return '';
     return '<fieldset class="ship" id="mergeBox"><legend>要不要併單？（必選）</legend>' +
       (staff ? '<p class="hint" id="sShipHint" hidden>現貨＋預購選「一起寄」時不用管這題（整箱等預購到齊）。</p>' : '<p class="hint" id="mergeSplit" hidden>您選了分開寄：這題只管<b>現貨那一箱</b>，預購那箱到貨就寄。</p>') +
-      '<label><input type="radio" name="merge" value="yes"> <span><b>要併單</b>：這張先不寄，等這期（' + cp.label + '）結束、' + cp.end + '後和' + (staff ? '客人' : '您') + '同期的其他訂單一起寄。運費合併計算，前一張付過的運費會在後面的單扣回。</span></label>' +
+      '<label><input type="radio" name="merge" value="yes"> <span><b>要併單</b>：這張先不寄，等這期（' + cp.label + '）結束、' + cp.end + '後一起寄。這期已經有訂單的話，會直接加進那一張，付過款的只要補差額，運費合併計算。</span></label>' +
+      '<div id="mergeMore" hidden>' + (staff ? '' : '<label style="display:block">原訂單編號（這期第一次買請空白）<input style="width:100%;margin-top:6px"  name="mergeId" maxlength="14" autocapitalize="characters" placeholder="例如 TM261224005"></label><p class="hint" style="margin:6px 0 8px">' + (MEMBER ? '您已登入會員，用同一個 Email 和手機下的訂單會自動找到，不用填。' : '編號在下單後的畫面和付款資訊裡；登入會員就不用填。') + '</p>') + '<div id="mergeInfo" role="status"></div></div>' +
       '<label><input type="radio" name="merge" value="no"> <span><b>不併單</b>：確認付款後就安排出貨（現貨一週內出貨），運費這張自己算；寄出後，之後的單就不能再和它合併運費。</span></label></fieldset>';
+  }
+  // 併單前先看會加進哪一張訂單、這次大概要付多少（實際金額以送出後為準）
+  function bindMergeCheck(form, body, goods) {
+    var more = document.getElementById('mergeMore'), out = document.getElementById('mergeInfo'), last = '', timer = null; if (!more) return;
+    function run(now) {
+      var mb = document.getElementById('mergeBox'), yes = form.elements.merge && form.elements.merge.value === 'yes' && !mb.hidden;
+      more.hidden = !yes; if (!yes || DEMO || !SHEET_API) return;
+      var b = body(), key = JSON.stringify(b);
+      if (!/^09\d{8}$/.test(b.phone) || (b.mergeId && !/^TM\d{9}(-\d{1,2})?$/.test(b.mergeId)) || (!b.staff && !b.token && !b.mergeId)) { last = ''; out.innerHTML = ''; return; }
+      clearTimeout(timer);
+      timer = setTimeout(function () {
+        if (key !== last) {
+          last = key; out.innerHTML = '<small class="muted">找這期的訂單中…</small>';
+          b.action = 'merge_check';
+          memberApi(b).then(function (res) { if (last === key) { out._m = res.ok ? res.merge : null; paint(res.ok ? '' : res.error); } }).catch(function () { if (last === key) { last = ''; out.innerHTML = ''; } });
+        } else if (out._m) paint('');
+      }, now ? 0 : 500);
+    }
+    function paint(err) {
+      var m = out._m, g = goods();
+      if (err) { out.innerHTML = '<p class="form-err">' + esc(err) + '</p>'; return; }
+      if (!m || !m.found) { out.innerHTML = '<small class="muted">這期還沒有可以加進去的訂單，這張會是第一張。</small>'; return; }
+      var ship = g == null ? 0 : shipFor(m.goods + g) - m.ship, add = g == null ? null : g + ship;
+      out.innerHTML = '<div class="merge-note">會加進訂單 <b>' + esc(m.id) + '</b>，寄到原訂單的門市：' + esc(m.store) + '。<br>' +
+        (m.direct ? (m.due ? '原本的 ' + money(m.due) + ' 還沒付款，' : '') + '兩次<b>合起來付一次</b>' + (add == null ? '。' : '，約 <b>' + money(Math.max(0, m.due + add)) + '</b>。')
+          : '前一次的款項已付（或核對中），這次<b>只補差額</b>' + (add == null ? '。' : '約 <b>' + money(Math.max(0, add)) + '</b>。')) +
+        (ship < 0 ? '合計滿額免運，付過的運費 ' + money(-ship) + ' 已扣回。' : '') + '</div>';
+      if (b2()) b2()(m);
+    }
+    function b2() { return form._onMerge; }
+    form.addEventListener('change', function () { run(false); }); form.addEventListener('input', function (e) { if (/^(phone|mergeId)$/.test(e.target.name)) run(false); });
+    run(true);
   }
   function shipText(n, merged) { return n < 0 ? '-' + money(-n) : n ? money(n) : merged ? '免運（併單）' : '免運'; }
   function mergeLine(o) { return o.mergedWith && o.mergedWith.length ? '<div class="merge-note">和 <b>' + esc(o.mergedWith.join('、')) + '</b> 同一箱寄出</div>' : ''; }
+  // 加買還在等補款：在原訂單下面列出來
+  function addonHtml(o) {
+    return (o.addons || []).map(function (x) {
+      return '<div class="merge-note"><b>加買：' + x.items.map(esc).join('、') + '</b><br>' +
+        (x.status === '待付款' ? '還要補 <b>' + money(x.due) + '</b>' + (x.deadline ? '，請在 ' + esc(x.deadline) + ' 前付款，逾期只會取消加買的商品' : '') + '。<a class="link" href="#/pay?id=' + encodeURIComponent(x.id) + '&amt=' + x.due + '">看付款帳號／回報補款</a>'
+          : x.status === '待核帳' ? '已收到補款回報（' + money(x.due) + '），店家核對中。' : '補款已確認，會和這張訂單一起寄出。') + '</div>';
+    }).join('');
+  }
+  function addonOf(id) { var m = /^(TM\d{9})-\d+$/.exec(id); return m ? '<div class="merge-note">這是訂單 <b>' + m[1] + '</b> 的加買補款，付款確認後會併進那張，同一箱寄出。</div>' : ''; }
   function progressHtml(o) {
     var st = o.status;
     if (st === '已取消') return '<div class="track-note cancel">這筆訂單已取消。有疑問請私訊官方 LINE @tingmi20。</div>';
@@ -1135,7 +1182,7 @@
     return '<section class="section member"><h1>查訂單進度</h1>' +
       '<p class="cart-note">輸入訂單編號和下單時填的手機，就能看到付款、出貨進度和 7-11 寄件編號。' + (MEMBER ? '' : '會員也可以在<a href="#/member"><u>會員頁</u></a>看全部訂單。') + '</p>' +
       '<form class="checkout" id="trackForm" novalidate><div class="two">' +
-      '<label>訂單編號<input name="id" maxlength="11" placeholder="TM開頭" value="' + esc(id) + '"></label>' +
+      '<label>訂單編號<input name="id" maxlength="14" placeholder="TM開頭" value="' + esc(id) + '"></label>' +
       '<label>下單手機<input name="phone" type="tel" inputmode="numeric" maxlength="12" placeholder="09xxxxxxxx" value="' + esc(phone) + '"></label></div>' +
       '<button type="submit" class="btn primary block" id="trackBtn">查詢</button><p class="form-err" id="trackErr" role="alert"></p></form>' +
       '<div id="trackOut"></div>' +
@@ -1147,7 +1194,7 @@
     form.addEventListener('submit', function (e) {
       e.preventDefault();
       var f = form.elements, id = f.id.value.trim().toUpperCase(), phone = f.phone.value.replace(/[\s-]/g, '');
-      if (!/^TM\d{9}$/.test(id)) { err.textContent = '訂單編號格式不對，例如 TM261215001'; return f.id.focus(); }
+      if (!/^TM\d{9}(-\d{1,2})?$/.test(id)) { err.textContent = '訂單編號格式不對，例如 TM261215001'; return f.id.focus(); }
       if (!/^09\d{8}$/.test(phone)) { err.textContent = '手機號碼請填下單時的 09 開頭 10 碼'; return f.phone.focus(); }
       if (!SHEET_API) { err.textContent = offlineMsg(); return; }
       var btn = document.getElementById('trackBtn'); btn.disabled = true; btn.textContent = '查詢中…'; err.textContent = '';
@@ -1156,8 +1203,8 @@
         if (!res.ok) { out.innerHTML = ''; err.textContent = res.error || '查詢失敗，請再試一次'; return; }
         var o = res.order; o.phone = phone;
         out.innerHTML = '<ul class="m-orders"><li><div class="mo-head"><b>' + esc(o.id) + '</b><span class="st-chip">' + esc(o.status) + '</span></div>' +
-          '<small>' + esc(o.date) + (o.total ? '｜應付 ' + money(o.total) : '') + (o.pickup ? (o.payAtStore ? '｜門市自取・到店付款' : '｜門市自取') : '｜取貨：7-11 ' + esc(o.store)) + '</small>' + mergeLine(o) + progressHtml(o) +
-          '<small>' + o.items.map(function (it) { return esc(it.name) + (it.sku === '臨時' ? '' : ' #' + esc(it.sku) + '｜' + esc(it.label)) + '｜' + esc(it.type) + ' × ' + it.qty; }).join('<br>') + '</small>' +
+          '<small>' + esc(o.date) + (o.total ? '｜應付 ' + money(o.total) : '') + (o.pickup ? (o.payAtStore ? '｜門市自取・到店付款' : '｜門市自取') : '｜取貨：7-11 ' + esc(o.store)) + '</small>' + mergeLine(o) + addonOf(o.id) + addonHtml(o) + progressHtml(o) +
+          '<small>' + o.items.map(function (it) { return esc(it.name) + (it.sku === '臨時' ? '' : ' #' + esc(it.sku) + '｜' + esc(it.label)) + '｜' + esc(it.type) + ' × ' + it.qty + (it.add ? '（' + esc(it.add) + ' 加買）' : ''); }).join('<br>') + '</small>' +
           (o.shipText && /先寄|一起寄/.test(o.shipText) ? '<small>' + esc(o.shipText) + '</small>' : '') + '</li></ul>';
       }).catch(function () { btn.disabled = false; btn.textContent = '查詢'; err.textContent = '網路不穩，請再按一次'; });
     });
@@ -1174,7 +1221,7 @@
       '<label>密碼<input name="pass" type="password" autocomplete="current-password"></label>' +
       '<button type="submit" class="btn primary block">進入</button><p class="form-err" id="sErr" role="alert"></p></form></section>';
     return '<section class="section member"><div class="section-head"><h1>代客下單</h1><button type="button" class="link" id="sOut">' + esc(a.who) + '・登出</button></div>' +
-      '<p class="cart-note">客人在 LINE 結單時填這裡：先選哪位主播的客人，再填她賣出的商品。同一位客人在兩位主播都有喊單，按「＋ 併單」再加一區。最後成立一張訂單，運費一起算，業績照每件分給各自的主播。</p>' +
+      '<p class="cart-note">客人在 LINE 結單時填這裡：先選哪位主播的客人，再填她賣出的商品。同一位客人在兩位主播都有喊單，按「＋ 併單」再加一區。最後成立一張訂單，運費一起算，業績照每件分給各自的主播。客人這期之前已經有訂單，選「要併單」會直接加進那張。</p>' +
       '<form class="checkout" id="sForm" novalidate>' +
       '<div id="sGroups"></div><button type="button" class="btn ghost block" id="sMerge">＋ 併單（另一位主播）</button>' +
       '<div id="sTemps"></div><button type="button" class="btn ghost block" id="sAddTemp">＋ 臨時商品（沒上架的東西）</button>' +
@@ -1334,6 +1381,9 @@
     }
     form.elements.phone.addEventListener('input', checkCredit);
     form.elements.phone.addEventListener('change', checkCredit);
+    // 選「要併單」就用手機找這期的訂單；找到就帶入原訂單的門市和姓名
+    form._onMerge = function (m) { var f = form.elements; [['name', m.name], ['storeName', m.storeName], ['storeId', m.storeId]].forEach(function (k) { if (k[1] && !f[k[0]].value.trim()) f[k[0]].value = k[1]; }); };
+    bindMergeCheck(form, function () { return { staff: true, staffName: a.who, pass: a.pass, phone: form.elements.phone.value.replace(/[\s-]/g, '') }; }, function () { return null; });
     form.addEventListener('submit', function (e) {
       e.preventDefault();
       var f = form.elements, items = [], bad = '', refs = [];
@@ -1375,8 +1425,8 @@
           btn.disabled = false; btn.textContent = '成立訂單';
           if (!res.ok) { err.textContent = res.error; if (/密碼/.test(res.error || '')) localStorage.removeItem(STAFF_KEY); return; }
           var r = res.staff;
-          document.getElementById('sOutBox').innerHTML = '<div class="pay-ok"><div class="done-mark" aria-hidden="true">✓</div><h3>訂單 ' + esc(r.order.id) + ' 已成立</h3>' +
-            '<p>' + (r.order.payAtStore ? '<b>到店付款</b>：客人來店時收 ' : '應付 ') + '<b>' + money(r.order.grand) + '</b>' + '（運費 ' + shipText(r.order.shipping, r.order.merged) + (r.order.credit ? '，購物金折抵 ' + money(r.order.credit) : '') + '）' + (r.order.merged ? '，已和 ' + esc(r.order.merged.with.join('、')) + ' 併單' : '') + (r.mailed ? '，付款資訊也寄到客人 Email 了' : '') + '。把下面這段貼給客人：</p>' +
+          document.getElementById('sOutBox').innerHTML = '<div class="pay-ok"><div class="done-mark" aria-hidden="true">✓</div><h3>' + (r.order.addon ? '已加進訂單 ' + esc(r.order.addon.root) + (r.order.addon.direct ? '' : '<br><small>補款編號 ' + esc(r.order.id) + '</small>') : '訂單 ' + esc(r.order.id) + ' 已成立') + '</h3>' +
+            '<p>' + (r.order.payAtStore ? '<b>到店付款</b>：客人來店時收 ' : r.order.addon ? (r.order.addon.direct ? '兩次合起來應付 ' : '這次補差額 ') : '應付 ') + '<b>' + money(Math.max(0, r.order.grand)) + '</b>' + '（運費 ' + shipText(r.order.shipping, r.order.merged) + (r.order.credit ? '，購物金折抵 ' + money(r.order.credit) : '') + '）' + (r.order.merged && !r.order.addon ? '，已和 ' + esc(r.order.merged.with.join('、')) + ' 併單' : '') + (r.mailed ? '，付款資訊也寄到客人 Email 了' : '') + '。把下面這段貼給客人：</p>' +
             '<pre class="order-msg" id="sText">' + esc(r.text) + '</pre><button type="button" class="btn primary block" id="sCopy">複製，貼到 LINE</button>' +
             '<button type="button" class="btn ghost block" id="sNext" style="margin-top:8px">下一位客人</button></div>';
           form.hidden = true;
@@ -1509,7 +1559,7 @@
       var os = res.member.orders || [];
       box.innerHTML = os.length ? '<ul class="m-orders">' + os.map(function (o) {
         return '<li><div class="mo-head"><b>' + esc(o.id) + '</b><span class="st-chip">' + esc(ST_ZH[o.status] || o.status) + '</span></div>' +
-          '<small>' + esc(o.date) + '｜應付 ' + money(o.total) + '</small>' + mergeLine(o) + progressHtml(o) + '<small>' + o.items.map(esc).join('<br>') + '</small>' + '</li>';
+          '<small>' + esc(o.date) + '｜應付 ' + money(o.total) + '</small>' + mergeLine(o) + addonOf(o.id) + addonHtml(o) + progressHtml(o) + '<small>' + o.items.map(esc).join('<br>') + '</small>' + '</li>';
       }).join('') + '</ul>' : '<p class="cart-note">還沒有訂單。用這個 Email 下單後，訂單會出現在這裡。</p>';
       bindTrackCopy(box);
     }).catch(function () { var box = document.getElementById('mOrders'); if (box) box.innerHTML = '<p class="cart-note">網路不穩，請重新整理</p>'; });
@@ -1624,7 +1674,7 @@
         ['直播價怎麼買？', '從主播的直播連結進來、直播時段內，直播商品會顯示直播價。直播價要先<a href="#/member"><u>登入會員</u></a>才能結帳；同一個顏色、尺寸每人限購 ' + liveLimit() + ' 件，包色（不同顏色）不受影響。直播價訂單請在 ' + esc(String(SETTINGS.liveDue || '隔日12:00').replace(/(\D)(\d)/, '$1 $2')) + ' 前付款，可以看完整場再一起付。'],
         ['可以到門市自取嗎？', '可以，結帳時選「門市自取（免運）」：' + PICKUP_ADDR + '。一樣要先線上付款才幫您保留，保留 ' + (SETTINGS.pickupDays || 7) + ' 天，到店報訂單編號或手機取貨。想到店才付款，歡迎直接來店裡買（現場有貨就能帶走）。臨時不能來，可以在<a href="#/track"><u>查訂單</u></a>改成 7-11 寄送，未滿 ' + money(SETTINGS.shipFree) + ' 要補運費。'],
         ['運費多少？可以貨到付款嗎？', '7-11 店到店，' + shipRule() + '。' + (SETTINGS.cod ? '也可以 7-11 取貨付款。' : '目前不提供貨到付款，需先付款。')],
-        ['分幾天下單可以併單嗎？運費怎麼算？', mergeText() ? mergeText() + '結帳時選「要併單」的訂單（同一支手機），會等這期結束後一起寄出。運費合併計算：同一期合計滿 ' + money(SETTINGS.shipFree) + ' 免運，前一張付過的運費會在後面那張直接扣回；合計沒滿也只收一次運費。選「不併單」就是付款後直接出貨、運費各算。' : '目前每張訂單分開寄、分開算運費。'],
+        ['分幾天下單可以併單嗎？運費怎麼算？', mergeText() ? mergeText() + '結帳時選「要併單」的訂單（同一支手機），會加進同一張訂單，等這期結束後一起寄出。原訂單還沒付款就合起來付一次；已經付過就只補加買的差額，逾期沒補只會取消加買的那幾件，原本的照常寄出。運費合併計算：同一期合計滿 ' + money(SETTINGS.shipFree) + ' 免運，付過的運費會直接扣回；合計沒滿也只收一次運費。結帳時請登入會員，或填原訂單編號，系統才能確認是您本人的訂單。選「不併單」就是付款後直接出貨、運費各算。' : '目前每張訂單分開寄、分開算運費。'],
         ['現貨和預購一起買怎麼寄？', '結帳時可以選：一起寄（等預購到貨，同一箱寄出，不加運費），或分開寄（現貨先寄，預購到貨再寄第二箱，加收運費 ' + money(SETTINGS.splitFee) + '，滿額免運也會加收）。'],
         ['現貨賣完了還能買嗎？', '有些款現貨賣完會自動改成預購，頁面會顯示「預購」和預計到貨時間，一樣可以下單。顯示「售完」的款可以按「補貨時通知我」。'],
         ['預購可以取消嗎？', '預購付款後會馬上向廠商叫貨，<b>付款後無法取消</b>。收到商品後一樣有 7 天鑑賞期。'],
@@ -1648,7 +1698,7 @@
     shipping: { t: '配送與運費', h: function () {
       return '<h2>配送方式</h2><p>7-11 店到店，請在結帳時填寫門市名稱與 6 位數店號。</p>' +
         '<h2>運費</h2><p>' + shipRule() + '（以折扣後的商品合計計算）。</p>' +
-        (mergeText() ? '<h2>併單</h2><p>' + mergeText() + '結帳時選「要併單」，同一支手機在同一期的訂單會等這期結束一起寄，運費合併計算，前一張付過的運費會在後面那張扣回。選「不併單」就付款後直接出貨、運費各算。</p>' : '') +
+        (mergeText() ? '<h2>併單</h2><p>' + mergeText() + '結帳時選「要併單」，這次買的會加進您同一期的原訂單，等這期結束一起寄，運費合併計算；原訂單付過款的只要補差額，逾期沒補只取消加買的商品。結帳時請登入會員或填原訂單編號。選「不併單」就付款後直接出貨、運費各算。</p>' : '') +
         '<h2>出貨時間</h2><ul><li>現貨：確認入帳後一週內出貨。</li><li>預購：約 7～30 天，依廠商到貨時間。</li>' +
         '<li>現貨和預購一起買，可以選「一起寄」（等預購到貨，不加運費）或「分開寄」（現貨先寄，加收運費 ' + money(SETTINGS.splitFee) + '）。</li></ul>' +
         '<h2>取貨</h2><p>到店後請在 7 天內取貨，取貨需核對姓名。</p>';
