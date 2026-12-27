@@ -337,7 +337,7 @@ h4{font-size:14.5px}
   }
   function renderShip() {
     var all = cache.ship || [];
-    var f = { all: function () { return true; }, ready: function (x) { return !x.pickup && shipSum(x).kind === 'ready'; }, part: function (x) { return !x.pickup && shipSum(x).kind === 'part'; },
+    var f = { all: function () { return true; }, ready: function (x) { return !x.pickup && !x.addons && shipSum(x).kind === 'ready'; }, part: function (x) { return !x.pickup && shipSum(x).kind === 'part'; },
       wait: function (x) { return !x.pickup && shipSum(x).kind === 'wait'; }, pickup: function (x) { return x.pickup; } };
     if (!f[ui.shipFilter]) ui.shipFilter = 'all';
     var list = all.filter(f[ui.shipFilter]), n = function (k) { return all.filter(f[k]).length; };
@@ -348,11 +348,18 @@ h4{font-size:14.5px}
       (list.length ? '<div class="list">' + list.map(shipCard).join('') + '</div>' : '<div class="empty">目前沒有這類的訂單</div>');
   }
   var SHIP_ST = { ok: ['已到貨', 'b-grn'], wait: ['已叫貨・等到貨', 'b-yel'], none: ['還沒叫貨', 'b-red'] };
+  // 12-27：同一張訂單的加買還沒處理完
+  function addonNote(list, pre) {
+    return list.map(function (a) {
+      return '<div class="sbig" style="background:#fde2e4;color:#a11">' + (pre || '') + '加買 ' + money(a.due) + (a.status === '待付款' ? ' 等客人補款' + (a.payBy ? '（期限 ' + esc(a.payBy) + '）' : '') : a.status === '待核帳' ? ' 已回報，請核對入帳' : ' 已收到，約 10 分鐘內自動併進這張') + '</div>';
+    }).join('');
+  }
   function shipCard(x) {
     var memo = shipMemo(x), sum = shipSum(x);
     var place = x.pickup ? '<span class="badge b-grn">門市自取</span>' + (x.storePay ? ' <span class="badge b-red">到店付款・還沒付</span>' : '') : '7-11 ' + esc(x.store) + (x.storeNo ? '（店號 ' + esc(x.storeNo) + '）' : '');
     var color = { ready: '#2e9e57', part: '#e0a400', wait: '#bbb' }[sum.kind] || '#eee';
-    var big = sum.kind === 'ready' ? '<div class="sbig" style="background:#e3f4e9;color:#1d7a3a">✓ 全部到齊，' + (x.pickup ? '可以給客人' : '可以出貨') + '</div>' :
+    if (x.addons) color = '#d33';
+    var big = x.addons ? addonNote(x.addons, '先不要寄：') : sum.kind === 'ready' ? '<div class="sbig" style="background:#e3f4e9;color:#1d7a3a">✓ 全部到齊，' + (x.pickup ? '可以給客人' : '可以出貨') + '</div>' :
       sum.kind === 'part' ? '<div class="sbig" style="background:#fff3cf;color:#8a5a00">⏳ 還差 ' + sum.miss + ' 件（到了才能寄）</div>' :
       sum.kind === 'wait' ? '<div class="sbig" style="background:#f0f0f0;color:#666">全部等到貨（' + sum.n + ' 件）</div>' : '';
     var items = x.list ? x.list.map(function (it) {
@@ -536,7 +543,7 @@ h4{font-size:14.5px}
   DRAW.canceled = function () { load('已取消訂單', 'admin_canceled', { q: ui.canQ || '' }, function (d) { cache.can = d.list; renderCanceled(); }); };
   function renderCanceled() {
     var list = cache.can || [];
-    main().innerHTML = head('已取消訂單', '最近 30 天取消的訂單（搜尋可以找更早的）。客人取消後才匯款，核對入帳後按「恢復成已付款」，現貨會重新扣，10 分鐘內出現在出貨') +
+    main().innerHTML = head('已取消訂單', '最近 30 天取消的訂單（搜尋可以找更早的）。客人取消後才匯款，核對入帳後按「恢復成已付款」，現貨會重新扣，10 分鐘內出現在出貨。編號有 -2、-3 的是加買：原訂單還沒寄，恢復後會自動併回原訂單；已經寄出就另開一張') +
       '<div class="inrow" style="margin-bottom:12px"><input id="canq" placeholder="搜尋訂單編號、姓名、手機（後 3 碼也可以）" value="' + esc(ui.canQ || '') + '"><button class="btn dark" id="canqb">搜尋</button></div>' +
       (list.length ? '<div class="list">' + list.map(function (x, i) {
         return '<div class="o" data-ci="' + i + '"><div class="h"><span>' + esc(x.id) + '</span><span class="badge ' + (x.auto ? 'b-red">逾期自動取消' : 'b-gry">手動取消') + '</span></div>' +
@@ -563,10 +570,13 @@ h4{font-size:14.5px}
     if (last5 && !/^\d{5}$/.test(last5)) return toast('末 5 碼要填 5 個數字');
     if (!sure(b, '確定 ' + x.id + ' ' + x.name + ' 已收到 ' + money(x.amount) + '？再按一次')) return;
     busy(b, '恢復中…');
-    api('admin_restore_paid', { id: x.id, method: card.querySelector('[data-crm]').value, last5: last5, memo: card.querySelector('[data-crn]').value.trim() }).then(function (r) {
-      toast(x.id + ' 已恢復成已付款' + (r.stock ? '，現貨重新扣 ' + r.stock + ' 件' : '') + '，10 分鐘內出現在出貨');
+    api('admin_restore_paid', { id: x.id, method: card.querySelector('[data-crm]').value, last5: last5, memo: card.querySelector('[data-crn]').value.trim(), pre: b.hasAttribute('data-pre') }).then(function (r) {
+      toast(x.id + ' 已恢復成已付款' + (r.stock ? '，現貨重新扣 ' + r.stock + ' 件' : '') + (r.addonOf ? '，10 分鐘內併回原訂單 ' + r.addonOf + '（已寄出就另開新單）' : '，10 分鐘內出現在出貨'));
       cache.can = cache.can.filter(function (y) { return y !== x; }); renderCanceled();
-    }).catch(function (e) { toast(e.message); unsure(b); });
+    }).catch(function (e) {
+      toast(e.message); unsure(b);
+      if (/現貨不夠/.test(e.message)) { var er = card.querySelector('.crs') || document.createElement('div'); er.className = 'note crs'; er.textContent = e.message; b.parentNode.insertBefore(er, b); b.setAttribute('data-pre', ''); b.textContent = '不夠的改成預購，恢復成已付款'; b._t = ''; }
+    });
   });
   DRAW.remind = function () { load('催款名單', 'admin_remind', {}, function (d) { cache.remind = d; renderRemind(); }); };
   function renderRemind() {
@@ -705,14 +715,15 @@ h4{font-size:14.5px}
           '<div class="n">' + esc(o.name) + (o.phone ? '<a href="tel:' + esc(o.phone) + '">' + esc(o.phone) + '</a>' : '') + '</div>' +
           '<div class="s">' + esc(o.ship) + (o.store ? '・' + esc(o.store) : '') + (o.ref ? '・推薦人 ' + esc(o.ref) : '') + '</div>' +
           '<div class="items">' + esc(o.items.join('\n')).replace(/【預購】/g, ' <span class="badge b-yel">預購</span>') + '</div>' +
+          (o.addons ? addonNote(o.addons) : '') + (o.addonOf ? '<div class="note"><b>這是 ' + esc(o.addonOf) + ' 的加買補款</b>：' + (o.status === '已付款' ? '款項已收，約 10 分鐘內會自動併進原訂單' : '確認已付款後會自動併進原訂單，同一箱寄') + '</div>' : '') +
           '<div class="amt"><span>商品 ' + money(o.goods) + '</span><span>運費 ' + money(o.fee) + '</span>' + (o.disc ? '<span>折扣 −' + money(o.disc) + '</span>' : '') + (o.credit ? '<span>購物金 −' + money(o.credit) + '</span>' : '') + '<b>應付 ' + money(o.due) + '</b></div>' +
           (o.report ? '<div class="note">付款回報：' + esc(o.report) + (o.reportAt ? '（' + esc(o.reportAt) + '）' : '') + '</div>' : '') +
           (o.status === '待付款' && o.payBy ? '<div class="s">付款期限 ' + esc(o.payBy) + '</div>' : '') +
           (o.note ? '<div class="s">客人備註：' + esc(o.note) + '</div>' : '') +
           (o.inner ? '<div class="s muted">內部備註：' + esc(o.inner) + '</div>' : '') +
-          (o.line || o.status === '待付款' || o.status === '待核帳' || o.status === '已付款' ? '<div class="act">' + (o.status === '待付款' || o.status === '待核帳' || o.status === '已付款' ? '<button class="btn gray" data-oship>改出貨方式</button>' : '') + (o.line ? '<button class="btn dark" data-oline>複製 LINE 付款訊息</button>' : '') + '</div>' : '') +
+          (o.line || o.status === '待付款' || o.status === '待核帳' || o.status === '已付款' ? '<div class="act">' + (!o.addonOf && (o.status === '待付款' || o.status === '待核帳' || o.status === '已付款') ? '<button class="btn gray" data-oship>改出貨方式</button>' : '') + (o.line ? '<button class="btn dark" data-oline>複製 LINE 付款訊息</button>' : '') + '</div>' : '') +
           ((o.status === '待付款' || o.status === '待核帳' || o.status === '已付款') ? '<div class="act">' +
-            (d.canEdit ? '<button class="btn gray" data-ocancel>取消訂單</button>' : '') + (o.items.some(function (t) { return /【預購】/.test(t); }) && o.items.some(function (t) { return !/【預購】/.test(t); }) ? '<button class="btn gray" data-osplit>拆成現貨／預購兩張</button>' : '') + (o.status !== '已付款' ? '<button class="btn" data-opaid>確認已付款</button>' : '') + '</div>' : '') + '</div>';
+            (d.canEdit ? '<button class="btn gray" data-ocancel>取消訂單</button>' : '') + (!o.addonOf && o.items.some(function (t) { return /【預購】/.test(t); }) && o.items.some(function (t) { return !/【預購】/.test(t); }) ? '<button class="btn gray" data-osplit>拆成現貨／預購兩張</button>' : '') + (o.status !== '已付款' ? '<button class="btn" data-opaid>確認已付款</button>' : '') + '</div>' : '') + '</div>';
       }).join('') + '</div>' : '<div class="empty">沒有符合的訂單</div>');
     $('oqb').onclick = function () { ui.orderQ = $('oq').value.trim(); if (ui.orderQ) ui.orderStatus = ''; DRAW.orders(); };
     $('oq').onkeydown = function (e) { if (e.key === 'Enter') $('oqb').click(); };
@@ -762,7 +773,7 @@ h4{font-size:14.5px}
     var id = b.closest('[data-oid]').getAttribute('data-oid'), paid = b.hasAttribute('data-opaid');
     if (!sure(b, paid ? '確定已收到錢？再按一次' : '確定取消？再按一次')) return;
     busy(b);
-    api('admin_order_set', { id: id, to: paid ? 'paid' : 'cancel' }).then(function (r) { toast(id + ' ' + r.status); if (cache.home && paid) cache.home.reported = cache.home.reported.filter(function (x) { return x.id !== id; }); DRAW.orders(); })
+    api('admin_order_set', { id: id, to: paid ? 'paid' : 'cancel' }).then(function (r) { toast(id + ' ' + r.status + (r.addonOf ? '，10 分鐘內自動併進 ' + r.addonOf : '')); if (cache.home && paid) cache.home.reported = cache.home.reported.filter(function (x) { return x.id !== id; }); DRAW.orders(); })
       .catch(function (e) { toast(e.message); unsure(b); });
   });
 
