@@ -667,10 +667,10 @@ h4{font-size:14.5px}
       return '<div class="box"><h3>' + esc(d.sku) + ' ' + esc(d.name) + '</h3><div class="sub">' + [d.vendor, d.vsku && d.vsku !== d.sku ? '廠商貨號 ' + esc(d.vsku) : '', d.price ? '店售 ' + d.price : '', d.live ? '直播 ' + d.live : ''].filter(String).join('・') + '</div>' +
         '<div class="tbl"><table><tr><th>顏色尺寸</th><th>架上有</th><th>欠客人</th><th>還能賣</th><th>叫貨未到</th><th>待付款</th></tr>' +
         d.list.map(function (r) {
-          return '<tr><td>' + cz(r.color, r.size) + '</td><td>' + r.shelf + '</td><td' + (r.owe ? ' style="color:#b4232f;font-weight:700"' : '') + '>' + r.owe + '</td>' +
+          return '<tr><td>' + cz(r.color, r.size) + '</td><td>' + r.shelf + (r.show ? '<br><span class="muted">🎥 另留展示 ' + r.show + '</span>' : '') + '</td><td' + (r.owe ? ' style="color:#b4232f;font-weight:700"' : '') + '>' + r.owe + '</td>' +
             '<td style="font-weight:700;color:' + (r.left < 0 ? '#b4232f' : '#1d7a3a') + '">' + (r.left < 0 ? '差 ' + (-r.left) : r.left) + '</td><td>' + (r.onOrder || '—') + '</td><td>' + (r.unpaid || '—') + '</td></tr>';
         }).join('') + '<tr><td><b>合計</b></td><td><b>' + tot.s + '</b></td><td><b>' + tot.o + '</b></td><td></td><td></td><td></td></tr></table></div>' +
-        '<div class="sub" style="margin-top:8px">架上有＝店裡實際件數；欠客人＝已付款＋待核帳、還沒寄出；還能賣＝架上有－欠客人；待付款的還沒算進欠客人</div>' +
+        '<div class="sub" style="margin-top:8px">架上有＝店裡實際件數（不含留給直播展示的）；欠客人＝已付款＋待核帳、還沒寄出；還能賣＝架上有－欠客人；待付款的還沒算進欠客人</div>' +
         (d.who.length ? '<h3 style="margin-top:14px">還沒寄出的客人</h3><div class="items" style="white-space:normal">' + d.who.map(function (w) {
           return '<div style="padding:4px 0"><a href="#" data-lname="' + esc(w.phone || w.name) + '">' + esc(w.name) + '</a>　' + esc(w.id) + '　' + cz(w.color, w.size) + ' ×' + w.qty + (w.pre ? ' <span class="badge b-yel">預購</span>' : '') + ' <span class="badge ' + (ST_BADGE[w.status] || 'b-gry') + '">' + esc(w.status) + '</span>' + (w.state === 'ok' ? ' <span style="color:#1d7a3a;font-weight:700">可寄</span>' : w.state === 'wait' ? ' <span style="color:#8a5a00;font-weight:700">等到貨</span>' : w.state === 'none' ? ' <span style="color:#b4232f;font-weight:700">還沒叫貨</span>' : '') + '</div>';
         }).join('') + '</div>' : '<div class="sub" style="margin-top:10px">目前沒有欠客人</div>') + '</div>';
@@ -972,8 +972,10 @@ h4{font-size:14.5px}
     var d = cache.prod;
     main().innerHTML = head('商品與庫存', d.canEdit ? '改價、優惠、直播價、上下架；缺的顏色尺寸可以直接加預購。新款請到「上架商品」；每款都能「印標籤」' : '店員只能看庫存') +
       '<div class="inrow" style="margin-bottom:12px"><input id="pq" placeholder="搜尋貨號或品名" value="' + esc(ui.prodQ || '') + '"><button class="btn dark" id="pqb">搜尋</button></div>' +
-      '<div class="inrow" style="margin-bottom:8px;align-items:center"><span class="muted" style="flex:1">共 ' + d.list.length + ' 款（新的在上面）・勾選幾款可以一次印標籤</span><button class="btn dark" data-plbm>🏷️ 印勾選的標籤</button></div>' +
+      '<div class="inrow" style="margin-bottom:8px;align-items:center;flex-wrap:wrap"><span class="muted" style="flex:1 1 220px">共 ' + d.list.length + ' 款（新的在上面）・勾選幾款可以一次印標籤</span><button class="btn gray" data-pshowonly>' + (ui.showOnly ? '看全部商品' : '🎥 只看有留展示的') + '</button><button class="btn dark" data-plbm>🏷️ 印勾選的標籤</button></div>' +
+      (ui.showOnly && !d.list.some(function (p) { return (p.show || []).length; }) ? '<div class="empty">目前沒有留展示的商品</div>' : '') +
       '<div class="list">' + d.list.map(function (p, i) {
+        if (ui.showOnly && !(p.show || []).length) return '';
         var f = p.f, sale = f['優惠價'] ? ' <span class="badge b-pink">優惠 ' + esc(f['優惠價']) + '</span>' : '';
         return '<div class="o" data-pi="' + i + '"><div class="h"><label style="display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer"><input type="checkbox" data-pck style="width:auto;margin:0">#' + esc(p.sku) + '・' + esc(f['分類'] || '未分類') + '</label><span class="badge ' + (f['上架'] === '否' ? 'b-gry' : 'b-grn') + '">' + (f['上架'] === '否' ? '未上架' : '上架中') + '</span></div>' +
           '<div class="n" style="font-size:16px">' + esc(f['商品名稱']) + '</div>' +
@@ -981,7 +983,8 @@ h4{font-size:14.5px}
           '<div class="vchips">' + p.variants.map(function (v) { return '<span class="vc ' + (v.mode === '現貨' ? (v.qty ? 'st' : 'zero') : v.mode === '下架' ? 'off' : 'pre') + '">' + esc(v.label) + ' ' + (v.mode === '現貨' ? v.qty : v.mode) + '</span>'; }).join('') + '</div>' +
           ((p.owe || []).length ? '<div style="color:#c00;font-size:13px;margin-top:6px;line-height:1.5">⚠ 欠客人：' + p.owe.map(function (o) { return esc(o.label) + ' ' + o.owe + ' 件' + (o.onOrder ? '（已叫 ' + o.onOrder + '）' : ''); }).join('、') +
             (p.owe.some(function (o) { return o.need; }) ? '<br><b>還要叫貨：' + p.owe.filter(function (o) { return o.need; }).map(function (o) { return esc(o.label) + ' ' + o.need; }).join('、') + '</b>' : '<br>都已經叫貨了，等到貨') + '</div>' : '') +
-          '<div class="act"><button class="btn gray" data-plabel>🏷️ 印標籤</button><button class="btn gray" data-pstk>📦 改庫存</button>' + (d.canEdit ? '<button class="btn gray" data-pedit>編輯</button>' : '') + '</div>' + (d.canEdit ? '<div class="pedit hide"></div>' : '') + '</div>';
+          ((p.show || []).length ? '<div style="font-size:13px;margin-top:6px;line-height:1.5">🎥 直播展示保留：' + p.show.map(function (o) { return esc(o.label) + ' ' + o.qty + ' 件'; }).join('、') + '</div>' : '') +
+          '<div class="act"><button class="btn gray" data-plabel>🏷️ 印標籤</button><button class="btn gray" data-pstk>📦 改庫存</button><button class="btn gray" data-pshow>🎥 留展示</button>' + (d.canEdit ? '<button class="btn gray" data-pedit>編輯</button>' : '') + '</div>' + (d.canEdit ? '<div class="pedit hide"></div>' : '') + '</div>';
       }).join('') + '</div>';
     $('pqb').onclick = function () { ui.prodQ = $('pq').value.trim(); DRAW.products(); };
     $('pq').onkeydown = function (e) { if (e.key === 'Enter') $('pqb').click(); };
@@ -1000,11 +1003,47 @@ h4{font-size:14.5px}
     $('lbm').innerHTML = '<div class="in"><h3 style="margin:0">改庫存：#' + esc(SK.sku) + '</h3>' +
       '<div class="muted" style="margin-top:4px">在「架上實際」填你點到的件數（包含已付款、還沒寄出的），沒改的不用動。差額會記在進貨表「進貨登記」（廠商寫「盤點調整」），官網約 15 分鐘內跟著變。</div>' +
       '<div class="tbl"><table><tr><th>顏色</th><th>尺寸</th><th>架上應有</th><th>其中已付款未寄</th><th>可以賣</th><th>架上實際</th></tr>' +
-      SK.rows.map(function (r, i) { var ow = r.stock < 0 ? -r.stock : 0, nd = Math.max(0, ow - (r.onOrder || 0)); return '<tr><td>' + esc(r.color) + '</td><td>' + esc(r.size || 'F') + '</td><td><b>' + r.shelf + '</b></td><td>' + (r.held || '') + '</td><td>' + (ow ? '<span style="color:#c00;font-weight:700">欠客人 ' + ow + ' 件</span>' + (r.onOrder ? '<br><span class="muted">已叫 ' + r.onOrder + '</span>' : '') + (nd ? '<br><span style="color:#c00">還要叫 ' + nd + '</span>' : '') : r.stock) + '</td><td><input class="q" type="number" min="0" inputmode="numeric" data-skq="' + i + '" placeholder="' + r.shelf + '"></td></tr>'; }).join('') +
+      SK.rows.map(function (r, i) { var ow = r.stock < 0 ? -r.stock : 0, nd = Math.max(0, ow - (r.onOrder || 0)); return '<tr><td>' + esc(r.color) + '</td><td>' + esc(r.size || 'F') + '</td><td><b>' + r.shelf + '</b></td><td>' + (r.held || '') + (r.show ? (r.held ? '<br>' : '') + '<span class="muted">🎥 展示 ' + r.show + '</span>' : '') + '</td><td>' + (ow ? '<span style="color:#c00;font-weight:700">欠客人 ' + ow + ' 件</span>' + (r.onOrder ? '<br><span class="muted">已叫 ' + r.onOrder + '</span>' : '') + (nd ? '<br><span style="color:#c00">還要叫 ' + nd + '</span>' : '') : r.stock) + '</td><td><input class="q" type="number" min="0" inputmode="numeric" data-skq="' + i + '" placeholder="' + r.shelf + '"></td></tr>'; }).join('') +
       '<tr><td><input data-skc placeholder="新顏色" style="width:80px"></td><td><input data-skz placeholder="F" style="width:56px"></td><td>0</td><td></td><td>0</td><td><input class="q" type="number" min="0" inputmode="numeric" data-skn></td></tr>' +
       '</table></div><div class="bar"><button class="btn dark" data-skgo>儲存庫存</button><button class="btn gray" data-lbx>關閉</button></div>' +
       '<div class="tip">只改庫存數字，不會算進業績。表上沒有的顏色尺寸，可以在最後一列新增。架上實際比已付款未寄還少，就會顯示「欠客人」。</div></div>';
   }
+  // ---------- 直播展示保留（12-27）：留幾件給直播看，不賣；剩保留件時官網、代客下單自動變預購 ----------
+  on('[data-pshowonly]', 'click', function () { ui.showOnly = !ui.showOnly; renderProducts(); });
+  on('[data-pshow]', 'click', function (b) {
+    var p = cache.prod.list[+b.closest('[data-pi]').getAttribute('data-pi')];
+    var m = document.createElement('div'); m.className = 'lbm'; m.id = 'lbm';
+    m.innerHTML = '<div class="in"><h3 style="margin:0">留展示：#' + esc(p.sku) + '</h3><div class="muted" id="lbmsg">讀取中…</div></div>';
+    document.body.appendChild(m);
+    api('admin_stock_get', { sku: p.sku }).then(function (r) { SK = { sku: p.sku, rows: r.rows }; shRender(); })
+      .catch(function (e) { $('lbmsg').textContent = e.message; m.querySelector('.in').insertAdjacentHTML('beforeend', '<div class="bar" style="margin-top:10px"><button class="btn gray" data-lbx>關閉</button></div>'); });
+  });
+  function shRender() {
+    $('lbm').innerHTML = '<div class="in"><h3 style="margin:0">留展示：#' + esc(SK.sku) + '</h3>' +
+      '<div class="muted" style="margin-top:4px">選要留幾件給直播看。留下來的不會賣給客人，其他件賣完後，官網和代客下單會自動變成預購。</div>' +
+      (SK.rows.length ? '<div class="tbl"><table><tr><th>顏色</th><th>尺寸</th><th>架上</th><th>可以賣</th><th>留展示</th></tr>' +
+      SK.rows.map(function (r, i) {
+        var s = r.show || 0, max = Math.max(s, Math.min(3, Math.max(0, r.shelf))), o = '';
+        for (var n = 0; n <= max; n++) o += '<option value="' + n + '"' + (n === s ? ' selected' : '') + '>' + (n ? '留 ' + n + ' 件' : '不留') + '</option>';
+        return '<tr><td>' + esc(r.color) + '</td><td>' + esc(r.size || 'F') + '</td><td>' + r.shelf + '</td><td>' + (r.stock < 0 ? '<span style="color:#c00">欠客人 ' + (-r.stock) + '</span>' : r.stock) + '</td><td>' + (max ? '<select data-shq="' + i + '" style="min-width:92px">' + o + '</select>' : '<span class="muted">架上沒有</span>') + '</td></tr>';
+      }).join('') + '</table></div><div class="bar"><button class="btn dark" data-shgo>儲存</button><button class="btn gray" data-lbx>關閉</button></div>' :
+        '<div class="empty">進貨表還沒有這款的庫存</div><div class="bar"><button class="btn gray" data-lbx>關閉</button></div>') +
+      '<div class="tip">展示完要賣掉那件，改回「不留」再下單，約 15 分鐘內官網會變回現貨。</div></div>';
+  }
+  on('[data-shgo]', 'click', function (b) {
+    var items = [];
+    document.querySelectorAll('[data-shq]').forEach(function (x) { var r = SK.rows[+x.getAttribute('data-shq')]; if (+x.value !== (r.show || 0)) items.push({ color: r.color, size: r.size || 'F', qty: +x.value }); });
+    if (!items.length) return toast('沒有改動');
+    // 可以賣的件數不夠留：代表那件已經有客人付款了，留下來就要另外叫貨給客人
+    var owe = 0; items.forEach(function (x) { var r = SK.rows.filter(function (y) { return y.color === x.color && (y.size || 'F') === x.size; })[0]; var add = x.qty - (r.show || 0); if (add > 0) owe += Math.max(0, add - Math.max(0, r.stock)); });
+    if (owe && !sure(b, '有 ' + owe + ' 件客人已付款，留下來要另外叫貨，再按一次')) return;
+    busy(b, '儲存中…');
+    api('admin_show_set', { sku: SK.sku, items: items }).then(function (r) {
+      toast('已儲存 ' + items.map(function (x) { return x.color + '/' + x.size + (x.qty ? ' 留 ' + x.qty + ' 件' : ' 不留了'); }).join('、') +
+        (r.autoPre === false && items.some(function (x) { return x.qty; }) ? '。⚠ 這款沒有開「售完轉預購」，賣完會顯示售完' : ''));
+      var m = $('lbm'); if (m) m.remove(); DRAW.products();
+    }).catch(function (e) { toast(e.message); unsure(b); });
+  });
   on('[data-skgo]', 'click', function (b) {
     var items = [];
     document.querySelectorAll('[data-skq]').forEach(function (x) { if (x.value.trim() === '') return; var r = SK.rows[+x.getAttribute('data-skq')]; items.push({ color: r.color, size: r.size || 'F', qty: +x.value }); });
@@ -1418,7 +1457,8 @@ h4{font-size:14.5px}
         missing: [{ sku: '3055', name: '毛絨短版外套', vendor: '統衣行-16', vsku: '3055', price: 890, live: 790, cells: [{ color: '杏', size: 'F', qty: 0, wait: 4 }, { color: '黑', size: 'F', qty: 3, wait: 0 }] }] },
       admin_list_sku: { exists: false },
       admin_canceled: { list: [{ id: 'TM261220011', name: '林小姐', phone: '0912345678', made: '12/20 21:40', due: '12/21 12:00', amount: 1040, auto: true, cancel: '逾期未付款，系統 12/21 18:00 自動取消', credit: 0, ship: '7-11', items: ['2447 燕麥 / F ×1', '8835 黑 / S ×1（預購）'] }, { id: 'TM261219020', name: '陳小姐', phone: '0987654321', made: '12/19 22:05', due: '12/20 12:00', amount: 650, auto: false, cancel: '店主 在管理後台取消 12/20 13:10', credit: 0, ship: '7-11', items: ['6050 黑 / S ×1'] }] },
-      admin_stock_get: { sku: '2676', rows: [{ sku: '2676', color: '白', size: 'F', name: '絨毛素色肩帶背心', stock: -1, held: 2, shelf: 1, onOrder: 0 }, { sku: '2676', color: '灰', size: 'F', name: '絨毛素色肩帶背心', stock: 0, held: 0, shelf: 0 }, { sku: '2676', color: '咖', size: 'F', name: '絨毛素色肩帶背心', stock: 0, held: 0, shelf: 0 }, { sku: '2676', color: '黑', size: 'F', name: '絨毛素色肩帶背心', stock: 0, held: 0, shelf: 0 }] },
+      admin_stock_get: { sku: '2676', rows: [{ sku: '2676', color: '白', size: 'F', name: '絨毛素色肩帶背心', stock: -1, held: 2, shelf: 1, onOrder: 0 }, { sku: '2676', color: '灰', size: 'F', name: '絨毛素色肩帶背心', stock: 2, held: 0, shelf: 3, show: 1 }, { sku: '2676', color: '咖', size: 'F', name: '絨毛素色肩帶背心', stock: 0, held: 0, shelf: 0 }, { sku: '2676', color: '黑', size: 'F', name: '絨毛素色肩帶背心', stock: 0, held: 0, shelf: 0 }] },
+      admin_show_set: { changed: 1, done: [], autoPre: true },
       admin_stock_set: { changed: 2, log: ['白/F -1→1', '黑/F 0→2'] },
       admin_labels: { items: [{ code: '6050-BK-S', bad: '', sku: '6050', name: '麂皮短裙', color: '黑', size: 'S', price: 680, live: 590, qty: 3, stock: 3 }, { code: '6050-BR-S', bad: '', sku: '6050', name: '麂皮短裙', color: '咖', size: 'S', price: 680, live: 590, qty: 2, stock: 2 }, { code: '6050-?奶霜-S', bad: '顏色「奶霜」還沒有代碼（進貨表「條碼設定」補）', sku: '6050', name: '麂皮短裙', color: '奶霜', size: 'S', price: 680, live: 590, qty: 1, stock: 0 }] },
       admin_preorders: { unpaid: false, list: [
