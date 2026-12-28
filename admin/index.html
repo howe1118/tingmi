@@ -143,6 +143,14 @@ h4{font-size:14.5px}
 .lbm .in{background:#fff;border-radius:12px;max-width:760px;width:100%;max-height:92vh;display:flex;flex-direction:column;padding:16px}
 .lbm .tbl{overflow:auto;flex:1;margin:8px 0}.lbm input.q{width:64px}.lbm .bad{color:#c00;font-weight:700}
 .lbm label{display:inline-flex;align-items:center;gap:4px;margin:0;white-space:nowrap}.lbm input[type=checkbox]{width:auto;margin:0}.lbm .bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.lbm .tip{font-size:12px;color:#777;line-height:1.6;margin-top:8px}
+.b-blu{background:#e3edfb;color:#245a9c}.b-pur{background:#eee4fa;color:#6a3aa6}
+.sbig.b-blu,.sbig.b-pur{display:block}
+.rxf{border-top:1px solid #eee;margin-top:12px;padding-top:4px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px}.seg button{padding:10px 4px;border-radius:9px;background:#f4f1f2;font-size:14.5px}.seg button.on{background:#1d1d1f;color:#fff;font-weight:700}
+.rxi{display:flex;gap:9px;align-items:center;font-size:14.5px;padding:7px 0}.rxi input{flex:none;width:21px;height:21px}.rxi em{margin-left:auto;font-style:normal;color:#888;white-space:nowrap}.rxi.off{color:#aaa}.rxi select{width:auto;padding:4px 6px;font-size:14px}
+.rxh{border-radius:8px;padding:7px 10px;margin:8px 0;font-size:13.5px;line-height:1.6}
+.rxlink{color:#d6457a;font-size:14.5px;font-weight:700;padding:8px 0;display:block;text-align:left}
+.sumr{display:flex;justify-content:space-between;font-size:14.5px;padding:4px 0}.sumr.big{font-size:17px;font-weight:700;border-top:1px solid #eee;margin-top:4px;padding-top:8px;align-items:center}.sumr.big input{width:120px;text-align:right;font-weight:700;color:#d6457a}
 </style>
 </head>
 <body>
@@ -203,6 +211,7 @@ h4{font-size:14.5px}
     { id: 'credit', name: '購物金', icon: '◇', r: 'os' },
     { id: 'staff', name: '代客下單', icon: '＋', r: 'os', link: '/#/staff' },
     { id: 'orders', name: '訂單與對帳', icon: '≡', r: 'os' },
+    { id: 'returns', name: '退換貨', icon: '⇄', r: 'os' },
     { id: 'preorder', name: '客人預購', icon: '◈', r: 'os' },
     { id: 'products', name: '商品與庫存', icon: '▦', r: 'os' },
     { id: 'listing', name: '上架商品', icon: '⇧', r: 'os' },
@@ -252,7 +261,7 @@ h4{font-size:14.5px}
     var h = location.hash.replace('#', '');
     go(mine().some(function (p) { return p.id === h && !p.link; }) ? h : me.role === 'host' ? 'my' : 'home');
   }
-  function badgeOf(id) { var d = cache.home; return !d ? 0 : id === 'ship' ? d.toShip : id === 'remind' ? d.dueToday : id === 'orders' ? d.reported.length : 0; }
+  function badgeOf(id) { var d = cache.home; return !d ? 0 : id === 'ship' ? d.toShip : id === 'remind' ? d.dueToday : id === 'orders' ? d.reported.length : id === 'returns' ? (d.rxWait || 0) + (d.rxRefund || 0) : 0; }
   function drawNav() {
     $('navSide').innerHTML = mine().filter(function (p) { return !p.hideSide; }).map(function (p) {
       var b = badgeOf(p.id);
@@ -306,6 +315,8 @@ h4{font-size:14.5px}
         card('待出貨', d.toShip, '其中有預購 ' + d.toShipPre + ' 單', 'go" data-go="ship') +
         card('今天到期未付款', d.dueToday, '到催款名單提醒客人', 'go" data-go="remind') +
         card('今天已出貨', d.shippedToday, '已寄出貨通知') +
+        (d.rxWait ? card('退換貨等寄回', d.rxWait, '收到後點這裡登記', 'go" data-go="returns') : '') +
+        (d.rxRefund ? card('退貨待退款', d.rxRefund, owner ? '轉帳後按已退款' : '等店主退款', (owner ? 'hot ' : '') + 'go" data-go="returns') : '') +
         (owner ? card('今天訂單金額', money(d.salesToday), '應付金額合計') : '') +
         '</div>' +
         '<div class="box"><h3>直播開關 <small>按了官網馬上生效</small></h3><div class="live">' +
@@ -338,11 +349,11 @@ h4{font-size:14.5px}
   function renderShip() {
     var all = cache.ship || [];
     var f = { all: function () { return true; }, ready: function (x) { return !x.pickup && !x.addons && shipSum(x).kind === 'ready'; }, part: function (x) { return !x.pickup && shipSum(x).kind === 'part'; },
-      wait: function (x) { return !x.pickup && shipSum(x).kind === 'wait'; }, pickup: function (x) { return x.pickup; } };
+      wait: function (x) { return !x.pickup && shipSum(x).kind === 'wait'; }, pickup: function (x) { return x.pickup; }, rx: function (x) { return !!x.rx; } };
     if (!f[ui.shipFilter]) ui.shipFilter = 'all';
     var list = all.filter(f[ui.shipFilter]), n = function (k) { return all.filter(f[k]).length; };
     main().innerHTML = head('出貨', '付款完成的訂單會自動出現在這裡（約 10 分鐘內）；每件後面的到貨狀態是系統依庫存和叫貨紀錄自動判斷') +
-      '<div class="chips">' + [['all', '全部'], ['ready', '可以出貨'], ['part', '部分到貨'], ['wait', '全部等到貨'], ['pickup', '門市自取']].map(function (c) {
+      '<div class="chips">' + [['all', '全部'], ['ready', '可以出貨'], ['part', '部分到貨'], ['wait', '全部等到貨'], ['pickup', '門市自取']].concat(all.some(f.rx) || ui.shipFilter === 'rx' ? [['rx', '換貨／補寄']] : []).map(function (c) {
         return '<button data-sf="' + c[0] + '" class="' + (ui.shipFilter === c[0] ? 'on' : '') + '"' + (c[0] === 'ready' ? ' style="font-weight:700"' : '') + '>' + c[1] + ' ' + n(c[0]) + '</button>';
       }).join('') + '</div>' +
       (list.length ? '<div class="list">' + list.map(shipCard).join('') + '</div>' : '<div class="empty">目前沒有這類的訂單</div>');
@@ -358,6 +369,7 @@ h4{font-size:14.5px}
     var memo = shipMemo(x), sum = shipSum(x);
     var place = x.pickup ? '<span class="badge b-grn">門市自取</span>' + (x.storePay ? ' <span class="badge b-red">到店付款・還沒付</span>' : '') : '7-11 ' + esc(x.store) + (x.storeNo ? '（店號 ' + esc(x.storeNo) + '）' : '');
     var color = { ready: '#2e9e57', part: '#e0a400', wait: '#bbb' }[sum.kind] || '#eee';
+    if (x.rx) color = x.rx.kind === '換貨' ? '#245a9c' : '#7a4bb5';
     if (x.addons) color = '#d33';
     var big = x.addons ? addonNote(x.addons, '先不要寄：') : sum.kind === 'ready' ? '<div class="sbig" style="background:#e3f4e9;color:#1d7a3a">✓ 全部到齊，' + (x.pickup ? '可以給客人' : '可以出貨') + '</div>' :
       sum.kind === 'part' ? '<div class="sbig" style="background:#fff3cf;color:#8a5a00">⏳ 還差 ' + sum.miss + ' 件（到了才能寄）</div>' :
@@ -368,12 +380,12 @@ h4{font-size:14.5px}
         (m ? '<a href="#" class="smemo" data-memo>備註：' + esc(m) + '</a>' : '<a href="#" class="sadd" data-memo>＋備註</a>') + '</div>' +
         (st ? '<span class="badge ' + st[1] + '">' + st[0] + '</span>' : '') + '</div>';
     }).join('') : esc(x.items).replace(/\n/g, '<br>').replace(/【預購】/g, ' <span class="badge b-yel">預購</span>');
-    return '<div class="o" data-id="' + esc(x.id) + '" style="border-top:6px solid ' + color + '"><div class="h"><span>' + esc(x.id) + '</span><span>付款 ' + esc(x.date) + '</span></div>' +
+    return '<div class="o" data-id="' + esc(x.id) + '" style="border-top:6px solid ' + color + '"><div class="h"><span>' + esc(x.id) + (x.rx ? ' ' + rxBadge(x.rx.kind) : '') + '</span><span>' + (x.rx && x.rx.kind !== '補登' ? '登記 ' : '付款 ') + esc(x.date) + '</span></div>' +
       '<div class="n">' + esc(x.name) + (x.phone ? '<a href="tel:' + esc(x.phone) + '">' + esc(x.phone) + '</a>' : '') + '</div>' +
       '<div class="s">' + place + '</div>' +
       (x.pay && (x.pay.method || x.pay.report) ? '<div class="s" style="margin-top:2px">💳 ' + esc(x.pay.method || '') + (x.pay.last5 ? '・末 5 碼 <b>' + esc(x.pay.last5) + '</b>' : '') + (x.pay.at ? ' <span class="muted">（' + esc(x.pay.at) + ' 回報）</span>' : '') +
         (x.pay.report && !x.pay.last5 ? '<div class="muted" style="font-size:12px">' + esc(x.pay.report) + '</div>' : '') + '</div>' : '') +
-      big + '<div class="items">' + items + '</div>' +
+      rxShipNote(x.rx) + big + '<div class="items">' + items + '</div>' +
       (memo.other.length ? '<div class="note">其他備註：' + esc(memo.other.join('、')) + ' <a href="#" data-oclr style="margin-left:6px">清掉</a></div>' : '') +
       (x.shipNote ? '<div class="note">寄送備註：' + esc(x.shipNote) + '</div>' : '') +
       (x.pickup ? '' : '<input data-no placeholder="輸入或掃描物流單號" value="' + esc(x.no) + '">') +
@@ -711,11 +723,11 @@ h4{font-size:14.5px}
       '<div class="inrow" style="margin-bottom:12px"><input id="oq" placeholder="搜尋訂單編號、姓名、手機" value="' + esc(ui.orderQ || '') + '"><button class="btn dark" id="oqb">搜尋</button></div>' +
       (d.list.length ? '<div class="list">' + d.list.map(function (o) {
         var st = { '待付款': 'b-yel', '待核帳': 'b-red', '已付款': 'b-grn', '已出貨': 'b-gry', '已取消': 'b-gry' }[o.status] || 'b-gry';
-        return '<div class="o" data-oid="' + esc(o.id) + '"><div class="h"><span>' + esc(o.id) + '　' + esc(o.made) + '</span><span class="badge ' + st + '">' + esc(o.status) + '</span></div>' +
+        return '<div class="o" data-oid="' + esc(o.id) + '"><div class="h"><span>' + esc(o.id) + '　' + esc(o.made) + (o.rx ? ' ' + rxBadge(o.rx.kind) : '') + '</span><span class="badge ' + st + '">' + esc(o.status) + '</span></div>' +
           '<div class="n">' + esc(o.name) + (o.phone ? '<a href="tel:' + esc(o.phone) + '">' + esc(o.phone) + '</a>' : '') + '</div>' +
           '<div class="s">' + esc(o.ship) + (o.store ? '・' + esc(o.store) : '') + (o.ref ? '・推薦人 ' + esc(o.ref) : '') + '</div>' +
           '<div class="items">' + esc(o.items.join('\n')).replace(/【預購】/g, ' <span class="badge b-yel">預購</span>') + '</div>' +
-          (o.addons ? addonNote(o.addons) : '') + (o.addonOf ? '<div class="note"><b>這是 ' + esc(o.addonOf) + ' 的加買補款</b>：' + (o.status === '已付款' ? '款項已收，約 10 分鐘內會自動併進原訂單' : '確認已付款後會自動併進原訂單，同一箱寄') + '</div>' : '') +
+          rxOrderNote(o) + (o.addons ? addonNote(o.addons) : '') + (o.addonOf ? '<div class="note"><b>這是 ' + esc(o.addonOf) + ' 的加買補款</b>：' + (o.status === '已付款' ? '款項已收，約 10 分鐘內會自動併進原訂單' : '確認已付款後會自動併進原訂單，同一箱寄') + '</div>' : '') +
           '<div class="amt"><span>商品 ' + money(o.goods) + '</span><span>運費 ' + money(o.fee) + '</span>' + (o.disc ? '<span>折扣 −' + money(o.disc) + '</span>' : '') + (o.credit ? '<span>購物金 −' + money(o.credit) + '</span>' : '') + '<b>應付 ' + money(o.due) + '</b></div>' +
           (o.report ? '<div class="note">付款回報：' + esc(o.report) + (o.reportAt ? '（' + esc(o.reportAt) + '）' : '') + '</div>' : '') +
           (o.status === '待付款' && o.payBy ? '<div class="s">付款期限 ' + esc(o.payBy) + '</div>' : '') +
@@ -723,7 +735,8 @@ h4{font-size:14.5px}
           (o.inner ? '<div class="s muted">內部備註：' + esc(o.inner) + '</div>' : '') +
           (o.line || o.status === '待付款' || o.status === '待核帳' || o.status === '已付款' ? '<div class="act">' + (!o.addonOf && (o.status === '待付款' || o.status === '待核帳' || o.status === '已付款') ? '<button class="btn gray" data-oship>改出貨方式</button>' : '') + (o.line ? '<button class="btn dark" data-oline>複製 LINE 付款訊息</button>' : '') + '</div>' : '') +
           ((o.status === '待付款' || o.status === '待核帳' || o.status === '已付款') ? '<div class="act">' +
-            (d.canEdit ? '<button class="btn gray" data-ocancel>取消訂單</button>' : '') + (!o.addonOf && o.items.some(function (t) { return /【預購】/.test(t); }) && o.items.some(function (t) { return !/【預購】/.test(t); }) ? '<button class="btn gray" data-osplit>拆成現貨／預購兩張</button>' : '') + (o.status !== '已付款' ? '<button class="btn" data-opaid>確認已付款</button>' : '') + '</div>' : '') + '</div>';
+            (d.canEdit ? '<button class="btn gray" data-ocancel>取消訂單</button>' : '') + (!o.addonOf && !(o.rx && o.rx.kind !== '補登') && o.items.some(function (t) { return /【預購】/.test(t); }) && o.items.some(function (t) { return !/【預購】/.test(t); }) ? '<button class="btn gray" data-osplit>拆成現貨／預購兩張</button>' : '') + (o.status !== '已付款' && !(o.rx && o.rx.wait) ? '<button class="btn" data-opaid>確認已付款</button>' : '') + '</div>' : '') +
+          (o.status === '已出貨' && !o.addonOf && !(o.rx && o.rx.kind === '補寄') ? '<div class="act"><button class="btn gray" data-rxopen="reship">補寄</button><button class="btn gray" data-rxopen="back">退換貨</button></div>' : '') + '</div>';
       }).join('') + '</div>' : '<div class="empty">沒有符合的訂單</div>');
     $('oqb').onclick = function () { ui.orderQ = $('oq').value.trim(); if (ui.orderQ) ui.orderStatus = ''; DRAW.orders(); };
     $('oq').onkeydown = function (e) { if (e.key === 'Enter') $('oqb').click(); };
@@ -775,6 +788,196 @@ h4{font-size:14.5px}
     busy(b);
     api('admin_order_set', { id: id, to: paid ? 'paid' : 'cancel' }).then(function (r) { toast(id + ' ' + r.status + (r.addonOf ? '，10 分鐘內自動併進 ' + r.addonOf : '')); if (cache.home && paid) cache.home.reported = cache.home.reported.filter(function (x) { return x.id !== id; }); DRAW.orders(); })
       .catch(function (e) { toast(e.message); unsure(b); });
+  });
+
+  // ---------- 退換貨、補寄（12-28） ----------
+  function rxCls(kind) { return kind === '換貨' ? 'b-blu' : kind === '退貨' ? 'b-pink' : 'b-pur'; }
+  function rxBadge(kind) { return '<span class="badge ' + rxCls(kind) + '">' + esc(kind === '補登' ? '補寄・補登' : kind) + '</span>'; }
+  function rxShipNote(rx) {
+    if (!rx) return '';
+    return '<div class="sbig ' + rxCls(rx.kind) + '">' + (rx.kind === '換貨' ? '換貨，商品不用再收錢' + (rx.fee ? '（運費 ' + money(rx.fee) + ' 客人已付）' : '（運費店家付）') : rx.kind === '補寄' ? '補寄漏掉的商品，不收錢（取貨不付款）' : '補寄當初漏登記的商品，錢已收到') + '<div style="font-weight:400;font-size:12.5px">原訂單 ' + esc(rx.root) + '</div></div>';
+  }
+  function rxLine(r) { return esc(r.sku) + ' ' + esc(r.label) + (r.to ? ' → <b>' + esc(r.to) + '</b>' : '') + ' ×' + r.qty; }
+  function rxOrderNote(o) {
+    var h = '';
+    if (o.rx) h += '<div class="rxh ' + rxCls(o.rx.kind) + '">' + (o.rx.kind === '換貨' ? '<b>這是 ' + esc(o.rx.root) + ' 的換貨單</b>，商品不收錢' + (o.rx.fee ? '，客人付運費 ' + money(o.rx.fee) : '，運費店家付') + (o.rx.wait ? '。還沒收到客人寄回的，收到後到「退換貨」登記才能出貨' : '') : o.rx.kind === '補寄' ? '<b>這是 ' + esc(o.rx.root) + ' 漏寄的補寄單</b>，不收錢' : '<b>這是 ' + esc(o.rx.root) + ' 當初漏登記的商品</b>') + '</div>';
+    (o.rxs || []).forEach(function (r) {
+      h += '<div class="rxh ' + rxCls(r.kind) + '"><b>' + esc(r.kind) + ' ' + rxLine(r) + '</b>・' + esc(r.st) + '<br>' + esc(r.at) + ' ' + esc(r.by) + ' 登記' + (r.why ? '（' + esc(r.why) + '）' : '') + (r.id ? '・新編號 ' + esc(r.id) : '') + (r.shipNo ? '・單號 ' + esc(r.shipNo) : '') + '</div>';
+    });
+    return h;
+  }
+  function rxRid() { return 'rx' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
+  function rxSeg(name, opts, val) { return '<div class="seg">' + opts.map(function (o) { return '<button data-rxseg="' + name + '" data-v="' + esc(o[0]) + '" class="' + (String(val) === String(o[0]) ? 'on' : '') + '">' + esc(o[1]) + '</button>'; }).join('') + '</div>'; }
+  var RXF = null; // 目前打開的登記表單（一次只開一張）
+  on('[data-rxopen]', 'click', function (b) {
+    var card = b.closest('[data-oid]'), id = card.getAttribute('data-oid'), mode = b.getAttribute('data-rxopen'), old = document.querySelector('.rxf'), same = RXF && RXF.id === id && RXF.mode === mode;
+    if (old) old.remove();
+    if (old && same) { RXF = null; return; }
+    var el = document.createElement('div'); el.className = 'rxf'; el.innerHTML = '<div class="muted" style="padding:10px 0">讀取中…</div>'; card.appendChild(el);
+    var F = RXF = { id: id, mode: mode, el: el, pick: {}, to: 'return', why: '', fee: null, rid: rxRid() };
+    api('admin_rx_info', { id: id }).then(function (d) {
+      if (RXF !== F) return;
+      F.d = d; var can = d.items.filter(function (x) { return x.left > 0; }); if (can.length === 1 && d.items.length === 1) F.pick[can[0].i] = 1;
+      rxDraw();
+    }).catch(function (e) { if (RXF === F) { el.innerHTML = '<div class="note" style="margin-top:8px">' + esc(e.message) + '</div>'; RXF = null; } });
+  });
+  function rxItems(F) {
+    return F.d.items.map(function (x) {
+      var on = !!F.pick[x.i], off = !(x.left > 0), opt = '';
+      if (on && x.left > 1) { for (var n = 1; n <= x.left; n++) opt += '<option' + (F.pick[x.i] === n ? ' selected' : '') + '>' + n + '</option>'; }
+      return '<label class="rxi' + (off ? ' off' : '') + '"><input type="checkbox" data-rxpick="' + x.i + '"' + (on ? ' checked' : '') + (off ? ' disabled' : '') + '><span>' + esc(x.temp ? x.name : x.sku) + ' ' + esc(x.label) + (x.qty > 1 && !opt ? ' ×' + x.qty : '') + '</span>' + (opt ? '<select data-rxqty="' + x.i + '" aria-label="件數">' + opt + '</select>' : '') + '<em>' + (off ? '已登記過' : money(x.unit)) + '</em></label>';
+    }).join('');
+  }
+  function rxDraw() {
+    var F = RXF; if (!F || !F.d) return;
+    var d = F.d, h = '';
+    if (F.mode === 'reship') {
+      h = '<label class="f">漏寄哪一件？</label>' + rxItems(F) + '<button class="rxlink" data-rxadd>＋ 訂單上沒有這件，補登商品</button>' +
+        '<div class="note" style="margin:4px 0 0">不收錢，庫存和業績都不變。' + (d.pickup ? '' : '運費由店家付。') + '</div><div class="act"><button class="btn gray" data-rxclose>取消</button><button class="btn" data-rxgo>確定補寄</button></div>';
+    } else if (F.mode === 'add') {
+      var p = F.p, v = p && p.vars.filter(function (y) { return y.label === F.label; })[0];
+      h = '<b style="display:block;margin-top:8px;font-size:15px">補登商品</b><label class="f">貨號</label><div class="inrow"><input data-rxf="sku" placeholder="例如 2447" value="' + esc(F.sku || '') + '" autocapitalize="characters"><button class="btn dark" data-rxsku>查</button></div>' +
+        (p ? '<div class="s" style="margin-top:6px">' + esc(p.name) + '・原價 ' + money(p.price) + (p.live ? '・直播價 ' + money(p.live) : '') + '</div>' +
+          '<label class="f">顏色尺寸</label><select data-rxf="label"><option value="">請選</option>' + rxOpts(p.vars, F.label) + '</select>' +
+          '<div class="row2"><div><label class="f">件數</label><input data-rxf="qty" inputmode="numeric" value="' + esc(F.qty || 1) + '"></div><div><label class="f">每件售價</label><input data-rxf="price" inputmode="numeric" value="' + esc(F.price == null ? '' : F.price) + '"></div></div>' +
+          '<label class="f">算誰的業績</label><select data-rxf="host"><option value="">不算主播業績</option>' + d.hosts.map(function (n) { return '<option' + (F.host === n ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select>' +
+          '<label class="f">客人付錢了嗎？</label>' + rxSeg('got', [['1', '錢已收到'], ['0', '還沒收']], F.got) +
+          '<div class="note" style="margin:10px 0 0">會扣庫存、算業績' + (d.pickup ? '' : '，補寄運費 0 元（店家付）') + '。' + (F.got === '1' ? '店主核對入帳後才會排進出貨。' : F.got === '0' ? '登記後把付款訊息傳給客人，確認收款後才會排進出貨。' : '') + (v && v.mode === '預購' ? '這個規格是預購，要等到貨才能寄。' : '') + '</div>' : '') +
+        '<div class="act"><button class="btn gray" data-rxback>回上一步</button><button class="btn" data-rxgo' + (p ? '' : ' disabled') + '>確定補登</button></div>';
+    } else {
+      var picks = d.items.filter(function (x) { return F.pick[x.i]; }), one = picks[0], shop = d.shop.indexOf(F.why) >= 0, ex = F.to === 'exchange';
+      if (F.fee == null) F.fee = shop ? '0' : '1';
+      h = '<label class="f">要怎麼處理？</label>' + rxSeg('to', [['return', '退貨'], ['exchange', '換貨']], F.to) + '<label class="f">哪一件？' + (ex ? '（換貨一次登記一件商品）' : '') + '</label>' + rxItems(F) +
+        (ex ? '<label class="f">換成</label><select data-rxf="swap"' + (one ? '' : ' disabled') + '><option value="">' + (one ? '請選顏色尺寸' : '先勾要換哪一件') + '</option>' + (one ? rxOpts(d.vars[one.sku] || [], F.swap) : '') + '</select>' : '') +
+        '<label class="f">原因</label>' + rxSeg('why', d.reasons.map(function (x) { return [x, x]; }), F.why) +
+        (ex && !d.pickup ? '<label class="f">換貨寄出的運費</label>' + rxSeg('fee', [['1', '客人付 ' + d.fee + ' 元'], ['0', '店家付']], F.fee) : '') +
+        (F.why && !d.pickup ? '<div class="note" style="margin:10px 0 0">客人寄回來的運費：' + (shop ? '店家付' + (ex ? '' : '，會加進退款金額') : '客人自己付') + (ex ? '' : '。原訂單的運費不退') + '</div>' : '') +
+        '<div class="act"><button class="btn gray" data-rxclose>取消</button><button class="btn" data-rxgo>' + (ex ? '登記換貨' : '登記退貨') + '</button></div>';
+    }
+    F.el.innerHTML = h;
+  }
+  function rxOpts(vars, val) { return vars.map(function (v) { return '<option value="' + esc(v.label) + '"' + (v.label === val ? ' selected' : '') + '>' + esc(v.label) + (v.mode === '預購' ? '（預購）' : '（現貨 ' + v.qty + '）') + '</option>'; }).join(''); }
+  on('[data-rxclose]', 'click', function () { if (RXF) RXF.el.remove(); RXF = null; });
+  on('[data-rxadd]', 'click', function () { RXF.mode = 'add'; RXF.got = ''; rxDraw(); });
+  on('[data-rxback]', 'click', function () { RXF.mode = 'reship'; rxDraw(); });
+  on('[data-rxseg]', 'click', function (b) {
+    var k = b.getAttribute('data-rxseg'), v = b.getAttribute('data-v'), F = RXF; F[k] = v;
+    if (k === 'why') F.fee = null;
+    if (k === 'to' && v === 'exchange') { var ks = Object.keys(F.pick); ks.slice(1).forEach(function (i) { delete F.pick[i]; }); }
+    rxDraw();
+  });
+  on('[data-rxpick]', 'change', function (t) {
+    var i = t.getAttribute('data-rxpick'), F = RXF;
+    if (t.checked) { if (F.mode === 'back' && F.to === 'exchange') { F.pick = {}; F.swap = ''; } F.pick[i] = 1; } else { delete F.pick[i]; F.swap = ''; }
+    rxDraw();
+  });
+  on('[data-rxqty]', 'change', function (t) { RXF.pick[t.getAttribute('data-rxqty')] = +t.value; });
+  on('[data-rxf]', 'input', function (t) { RXF[t.getAttribute('data-rxf')] = t.value; });
+  on('[data-rxf="label"]', 'change', function (t) { RXF.label = t.value; rxDraw(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.matches && e.target.matches('[data-rxf="sku"]')) { e.preventDefault(); RXF.el.querySelector('[data-rxsku]').click(); } });
+  on('[data-rxsku]', 'click', function (b) {
+    var F = RXF, q = String(F.sku || '').trim(); if (!q) return toast('請填貨號');
+    busy(b, '…');
+    api('admin_rx_sku', { sku: q }).then(function (p) { if (RXF !== F) return; F.p = p; F.sku = p.sku; F.label = p.vars.length === 1 ? p.vars[0].label : ''; F.price = p.live || p.price; rxDraw(); })
+      .catch(function (e) { toast(e.message); if (RXF === F) { F.p = null; rxDraw(); } });
+  });
+  on('[data-rxgo]', 'click', function (b) {
+    var F = RXF, act, data = { id: F.id, requestId: F.rid }, items = Object.keys(F.pick).map(function (i) { return { i: +i, qty: F.pick[i] }; });
+    if (F.mode === 'add') {
+      if (!F.label) return toast('請選顏色尺寸'); if (!(+F.price > 0)) return toast('請填售價'); if (!F.got) return toast('請選客人付錢了沒');
+      act = 'add'; Object.assign(data, { sku: F.sku, label: F.label, qty: +(F.qty || 1), price: +F.price, host: F.host || '', got: F.got === '1' });
+    } else {
+      if (!items.length) return toast(F.mode === 'reship' ? '請勾漏寄的是哪一件' : '請勾哪一件');
+      if (F.mode === 'reship') { act = 'reship'; data.items = items; }
+      else {
+        if (F.to === 'exchange' && !F.swap) return toast('請選要換成哪個顏色尺寸');
+        if (!F.why) return toast('請選原因');
+        data.why = F.why;
+        if (F.to === 'exchange') { act = 'exchange'; Object.assign(data, { i: items[0].i, qty: items[0].qty, to: F.swap, fee: F.fee === '1' && !F.d.pickup }); } else { act = 'return'; data.items = items; }
+      }
+    }
+    if (!sure(b)) return;
+    // 送出後不能再改內容；失敗才放開
+    F.el.querySelectorAll('input,select,button').forEach(function (x) { x.disabled = true; }); busy(b, '登記中…');
+    api('admin_rx_' + act, data).then(function (r) {
+      cache.home = null; RXF = null;
+      var T = { add: '已補登 ' + r.id + '。' + (r.got ? '店主核對入帳後就會排進出貨。' : '請把付款訊息傳給客人：到「待付款」找這張，按「複製 LINE 付款訊息」。'), reship: '已登記補寄 ' + r.id + '，10 分鐘內會出現在「出貨」。', 'return': '已登記退貨。收到客人寄回的商品後，到「退換貨」按收到。', exchange: '已登記換貨 ' + r.id + '，換的那件已經保留' + (r.type === '預購' ? '（預購，要等到貨）' : '') + '。收到客人寄回的商品後，到「退換貨」按收到。' }[act];
+      F.el.innerHTML = '<div class="sbig b-grn" style="background:#dff3e4;color:#1d7a3a">✓ ' + esc(T) + '</div>' + (r.text ? '<label class="f">傳給客人的運費訊息</label><pre>' + esc(r.text) + '</pre>' : '') +
+        '<div class="act">' + (r.text ? '<button class="btn dark" data-rxcopy>複製 LINE 訊息</button>' : '') + (act === 'add' ? '<button class="btn gray" data-rxsee="' + (r.got ? '待核帳' : '待付款') + '">看這張訂單</button>' : act === 'reship' ? '<button class="btn gray" data-go="ship">去出貨</button>' : '<button class="btn gray" data-go="returns">去退換貨</button>') + '</div>';
+      var c = F.el.querySelector('[data-rxcopy]'); if (c) c.onclick = function () { copyText(r.text).then(function () { toast('已複製，貼到客人的 LINE'); }, function () { toast('複製失敗，請長按上面的文字複製'); }); };
+    }).catch(function (e) { toast(e.message); if (RXF === F) rxDraw(); });
+  });
+
+  on('[data-rxsee]', 'click', function (b) { ui.orderQ = ''; ui.orderStatus = b.getAttribute('data-rxsee'); DRAW.orders(); });
+
+  // 退換貨頁
+  DRAW.returns = function () { load('退換貨', 'admin_rx_list', {}, function (d) { cache.rx = d; if (cache.home) { cache.home.rxWait = d.wait.length; cache.home.rxRefund = d.refund.length; drawNav(); } renderReturns(); }); };
+  function rxHead(r) { return '<div class="h"><span>' + esc(r.root) + '</span><span>' + rxBadge(r.kind) + '</span></div><div class="n">' + esc(r.name) + (r.phone ? '<a href="tel:' + esc(r.phone) + '">' + esc(r.phone) + '</a>' : '') + '</div>'; }
+  function renderReturns() {
+    var d = cache.rx, tab = ui.rxTab || 'wait', groups = [], by = {};
+    d.refund.forEach(function (r) { if (!by[r.root]) groups.push(by[r.root] = []); by[r.root].push(r); });
+    var tabs = [['wait', '等寄回 ' + d.wait.length], ['refund', '待退款 ' + groups.length], ['done', '處理完']].concat(d.canRefund && d.cost ? [['cost', '店裡付的運費']] : []);
+    var body = '', empty = { wait: '目前沒有等客人寄回的商品', refund: '目前沒有要退款的客人', done: '還沒有處理完的紀錄', cost: '這個月還沒有店裡付的寄件運費' }[tab];
+    if (tab === 'wait') body = d.wait.map(function (r) {
+      return '<div class="o" data-rxno="' + esc(r.no) + '">' + rxHead(r) + '<div class="items">' + rxLine(r) + '\n' + esc(r.pname) + '</div><div class="s">原因：' + esc(r.why) + '・' + esc(r.at) + ' ' + esc(r.by) + ' 登記' + (r.id ? '・換貨單 ' + esc(r.id) : '') + '</div>' +
+        (r.kind === '換貨' && r.fee ? '<label class="tick" style="margin-top:8px"><input type="checkbox" data-rxfee>客人的 ' + money(r.fee) + ' 運費已收到</label>' : '') +
+        '<label class="f">收到了，這件衣服：</label><div class="act" style="margin-top:4px"><button class="btn" data-rxrecv="1">可以再賣</button><button class="btn gray" data-rxrecv="0">瑕疵</button></div>' +
+        '<div style="text-align:right;margin-top:8px"><button class="btn gray sm" data-rxcancel>客人不' + (r.kind === '換貨' ? '換' : '退') + '了，取消登記</button></div></div>';
+    }).join('');
+    if (tab === 'refund') body = groups.map(function (g, i) {
+      var cash = 0, credit = 0; g.forEach(function (r) { cash += r.cash; credit += r.credit; });
+      return '<div class="o" data-rxg="' + i + '">' + rxHead(g[0]) + '<div class="items">' + g.map(function (r) { return rxLine(r) + '（' + esc(r.got) + ' 收到・' + esc(r.cond) + '）'; }).join('\n') + '</div>' +
+        g.map(function (r) { return '<div class="sumr"><span>退回商品 ' + esc(r.sku) + '</span><span>' + money(r.cash + r.credit - r.back) + '</span></div>' + (r.back ? '<div class="sumr"><span>客人寄回的運費（店家付）</span><span>' + money(r.back) + '</span></div>' : ''); }).join('') +
+        '<div class="sumr"><span>原訂單運費</span><span>不退</span></div>' + (credit ? '<div class="sumr"><span>其中退回購物金（自動）</span><span>−' + money(credit) + '</span></div>' : '') +
+        '<div class="sumr big"><span>要轉帳給客人</span>' + (d.canRefund ? '<input data-rxcash inputmode="numeric" value="' + cash + '" aria-label="退款金額">' : '<span class="pink">' + money(cash) + '</span>') + '</div>' +
+        '<div class="note" style="margin-top:8px">最晚退款日：' + esc(g[g.length - 1].due) + '（7 個工作天）</div>' +
+        (d.canRefund ? '<input data-rxhow placeholder="退款方式／客人帳號（選填）"><div class="act"><button class="btn" data-rxrefund>已退款</button></div>' : '<div class="s muted">等店主轉帳後按「已退款」</div>') + '</div>';
+    }).join('');
+    if (tab === 'done') body = d.done.map(function (r) {
+      return '<div class="o" data-rxno="' + esc(r.no) + '">' + rxHead(r) + '<div class="items">' + rxLine(r) + '</div><div class="s"><b>' + esc(r.st) + '</b>' + (r.why ? '・' + esc(r.why) : '') + (r.cond ? '・' + esc(r.got) + ' 收到（' + esc(r.cond) + '）' : '') + (r.st === '已退款' ? '・' + esc(r.paidAt) + ' 退 ' + money(r.cash) + (r.credit ? '＋購物金 ' + money(r.credit) : '') + (r.how ? '（' + esc(r.how) + '）' : '') : '') + '</div>' +
+        '<div class="s muted">' + esc(r.at) + ' ' + esc(r.by) + ' 登記' + (r.id ? '・新編號 ' + esc(r.id) : '') + (r.shipNo ? '・單號 ' + esc(r.shipNo) : '') + (r.note ? '・' + esc(r.note) : '') + '</div>' +
+        ((r.kind === '補寄' && r.st === '待出貨') || (r.kind === '換貨' && (r.st === '待出貨' || r.st === '等客人付運費')) ? '<div style="text-align:right;margin-top:8px"><button class="btn gray sm" data-rxcancel>' + (r.kind === '補寄' ? '取消補寄' : '不換了，改成退款') + '</button></div>' : '') + '</div>';
+    }).join('');
+    if (tab === 'cost') {
+      var c = d.cost, ks = Object.keys(c.by);
+      body = '<div class="box"><h3>' + esc(c.month) + ' 店裡付的寄件運費 <small>已從月報淨利扣掉，不影響獎金</small></h3>' + ks.map(function (k) { return '<div class="sumr"><span>' + esc(k) + ' ' + c.by[k].n + ' 筆</span><span>' + money(c.by[k].amt) + '</span></div>'; }).join('') + '<div class="sumr big"><span>合計</span><span class="pink">' + money(c.total) + '</span></div>' +
+        '<div class="muted" style="margin-top:6px">每件先用 ' + money(c.unit) + ' 算，實際金額不同可以在下面改。以後每件的金額到「設定與帳號」改「交貨便寄件成本（每件）」。</div></div>' +
+        (c.list.length ? '<div class="box">' + c.list.map(function (x, i) { return '<div class="li" style="align-items:center"><span>' + esc(x.day.replace(/^\d+\//, '')) + ' <b>' + esc(x.kind) + '</b><br><span class="muted">' + esc(x.id) + (x.text ? '・' + esc(x.text) : '') + '</span></span><span class="inrow"><input data-rxamt="' + i + '" inputmode="numeric" value="' + x.amt + '" aria-label="金額" style="width:76px;padding:6px 8px;text-align:right"><button class="btn gray sm" data-rxamtgo="' + i + '">改</button></span></div>'; }).join('') + '</div>' : '');
+    }
+    main().innerHTML = head('退換貨', '客人寄回和退款都在這裡處理。要登記新的，到「訂單與對帳」的「已出貨」找到那張訂單，按「退換貨」或「補寄」') +
+      '<div class="chips">' + tabs.map(function (t) { return '<button data-rxtab="' + t[0] + '" class="' + (tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</div>' +
+      (tab === 'cost' ? body : body ? '<div class="list">' + body + '</div>' : '<div class="empty">' + empty + '</div>');
+    cache.rxg = groups;
+  }
+  on('[data-rxtab]', 'click', function (b) { ui.rxTab = b.getAttribute('data-rxtab'); renderReturns(); });
+  function rxSend(b, action, data, ok) {
+    var box = b.closest('.o') || b.parentNode; data.requestId = box.dataset.rid = box.dataset.rid || rxRid();
+    box.querySelectorAll('button').forEach(function (x) { if (x !== b) x.disabled = true; }); busy(b);
+    api(action, data).then(function (r) { toast(ok(r)); cache.home = null; if (page === 'returns') DRAW.returns(); })
+      .catch(function (e) { toast(e.message); box.querySelectorAll('button').forEach(function (x) { x.disabled = false; }); unsure(b); });
+  }
+  on('[data-rxrecv]', 'click', function (b) {
+    var card = b.closest('[data-rxno]'), good = b.getAttribute('data-rxrecv') === '1', fee = card.querySelector('[data-rxfee]');
+    card.querySelectorAll('[data-rxrecv]').forEach(function (x) { if (x !== b && x.dataset.sure) unsure(x); });
+    if (!sure(b, good ? '收到，加回庫存？再按一次' : '收到，不加回庫存？再按一次')) return;
+    rxSend(b, 'admin_rx_receive', { no: card.getAttribute('data-rxno'), good: good, feePaid: !!(fee && fee.checked) }, function (r) { return r.st === '待退款' ? '已收到，等店主退款 ' + money(r.cash) : r.go ? '已收到，10 分鐘內排進出貨' : '已收到。客人的運費還沒收，店主到「訂單與對帳」確認已付款後才會出貨'; });
+  });
+  on('[data-rxcancel]', 'click', function (b) {
+    if (!sure(b)) return;
+    rxSend(b, 'admin_rx_cancel', { no: b.closest('[data-rxno]').getAttribute('data-rxno') }, function (r) { return r.st === '待退款' ? '已取消換貨，改成待退款' : '已取消'; });
+  });
+  on('[data-rxrefund]', 'click', function (b) {
+    var card = b.closest('[data-rxg]'), g = cache.rxg[+card.getAttribute('data-rxg')], v = card.querySelector('[data-rxcash]').value.trim();
+    if (!/^\d+$/.test(v)) return toast('退款金額要填數字');
+    if (!sure(b, '確定已轉 ' + money(v) + ' 給 ' + g[0].name + '？再按一次')) return;
+    rxSend(b, 'admin_rx_refund', { nos: g.map(function (r) { return r.no; }), cash: +v, how: card.querySelector('[data-rxhow]').value.trim() }, function (r) { return '已記錄退款 ' + money(r.cash) + (r.credit ? '，購物金 ' + money(r.credit) + ' 已退回' : ''); });
+  });
+  on('[data-rxcash]', 'input', function (t) { unsure(t.closest('.o').querySelector('[data-rxrefund]')); });
+  on('[data-rxamtgo]', 'click', function (b) {
+    var i = +b.getAttribute('data-rxamtgo'), x = cache.rx.cost.list[i], v = document.querySelector('[data-rxamt="' + i + '"]').value.trim();
+    if (!/^\d+$/.test(v)) return toast('金額要填數字');
+    busy(b, '…');
+    api('admin_rx_cost', { row: x.row, key: x.id, amount: +v }).then(function () { toast('已改成 ' + money(v)); if (page === 'returns') DRAW.returns(); }).catch(function (e) { toast(e.message); b.disabled = false; b.textContent = '改'; });
   });
 
   // ---------- 上架商品（12-21）：新款一次填完＋缺照片＋進貨表有官網沒有 ----------
@@ -1480,6 +1683,22 @@ h4{font-size:14.5px}
       admin_settings: [{ key: '免運門檻（滿多少免運）', value: 'NT$2,000', note: '商品合計滿這個金額就免運' }, { key: '運費（未滿門檻）', value: 'NT$60', note: '未滿免運門檻時加收的運費' }, { key: '付款期限', value: '24小時', note: '可選：隔日中午12點、24小時、48小時' }],
       admin_accounts: [{ user: 'owner', name: '店主', role: '店主', on: true, hasPass: true, last: '12/19 21:40' }, { user: 'xiaoyu', name: '小魚', role: '店員', on: true, hasPass: true, last: '12/19 20:11' }, { user: 'tingting', name: '庭庭', role: '主播', on: true, hasPass: true, last: '' }]
     };
+    var rq = function (o) { return Object.assign({ no: 'R0001', kind: '退貨', root: 'TM261220001', id: '', name: '王小姐', phone: '0911000222', sku: '2447', label: '杏 / F', pname: '半高領抓皺內刷絨打底衣', qty: 1, to: '', why: '不喜歡', st: '等寄回', at: '12/26', got: '', cond: '', back: 0, cash: 0, credit: 0, how: '', paidAt: '', by: '小魚', note: '', shipNo: '', fee: 0 }, o); };
+    if (d.status === '已出貨') R.admin_orders.list = [{ id: 'TM261220001', made: '12/20 20:15', status: '已出貨', name: '王小姐', phone: '0911000222', ship: '7-11 取貨', store: '中友', goods: 940, fee: 60, disc: 0, credit: 0, due: 1000, items: ['2447 杏 / F ×1', '8835 卡 / M ×1'], rxs: [rq({ no: 'R0004', kind: '補寄', id: 'TM261228004', sku: '8835', label: '卡 / M', why: '', st: '已寄出', at: '12/28', shipNo: 'T0000002' })] }];
+    if (action === 'admin_orders' && d.status === '待付款') R.admin_orders.list = [];
+    if (action === 'admin_home') { R.admin_home.rxWait = 2; R.admin_home.rxRefund = 1; }
+    R.admin_ship.push({ id: 'TM261228004', date: '12/28', name: '王小姐', phone: '0911000222', store: '中友', storeNo: '123456', items: '8835 卡 / M ×1', no: '', note: '', shipNote: '', rx: { kind: '補寄', root: 'TM261220001', fee: 0 }, list: [{ sku: '8835', label: '卡 / M', qty: 1, state: 'ok' }] },
+      { id: 'TM261228003', date: '12/27', name: '陳小姐', phone: '0922000333', store: '一中', storeNo: '234567', items: '8835 黑 / L ×1', no: '', note: '', shipNote: '', rx: { kind: '換貨', root: 'TM261221003', fee: 60 }, list: [{ sku: '8835', label: '黑 / L', qty: 1, state: 'ok' }] });
+    R.admin_rx_info = { id: d.id, items: [{ i: 0, sku: '2447', label: '杏 / F', name: '半高領抓皺內刷絨打底衣', qty: 1, left: 1, unit: 450, host: '庭庭' }, { i: 1, sku: '8835', label: '卡 / M', name: '羊羔絨單扣短褲', qty: 1, left: 1, unit: 490, host: '' }],
+      vars: { '2447': [{ label: '燕麥 / F', mode: '現貨', qty: 2 }, { label: '杏 / F', mode: '現貨', qty: 4 }, { label: '黑 / F', mode: '預購', qty: 0 }], '8835': [{ label: '卡 / M', mode: '現貨', qty: 3 }, { label: '黑 / L', mode: '現貨', qty: 2 }] }, reasons: ['尺寸不合', '不喜歡', '商品瑕疵', '店家寄錯'], shop: ['商品瑕疵', '店家寄錯'], fee: 60, pickup: false, kind: '', hosts: ['庭庭', 'ㄗㄗ'] };
+    R.admin_rx_sku = { sku: d.sku, name: '半高領抓皺內刷絨打底衣', price: 450, live: 390, vars: R.admin_rx_info.vars['2447'] };
+    R.admin_rx_return = { nos: ['R0009'] }; R.admin_rx_reship = { id: 'TM261228009', nos: ['R0009'] }; R.admin_rx_add = { id: 'TM261228009', type: '現貨', got: d.got, amount: 390 };
+    R.admin_rx_exchange = { no: 'R0009', id: 'TM261228009', fee: d.fee ? 60 : 0, type: '現貨', text: d.fee ? '王小姐 您好，已幫您登記換貨 ✨\n\n換貨寄出的運費 NT$60 再麻煩您付款。\n收到您寄回的商品後，我們就會安排寄出。' : '' };
+    R.admin_rx_receive = { st: '待退款', cash: 450, credit: 0 }; R.admin_rx_cancel = { st: '已取消' }; R.admin_rx_refund = { cash: +d.cash || 0, credit: 0 }; R.admin_rx_cost = { amount: d.amount };
+    R.admin_rx_list = { canRefund: me.role === 'owner', wait: [rq({}), rq({ no: 'R0002', kind: '換貨', root: 'TM261221003', id: 'TM261228003', name: '陳小姐', phone: '0922000333', sku: '8835', label: '卡 / M', to: '黑 / L', pname: '羊羔絨單扣短褲', why: '尺寸不合', at: '12/27', fee: 60 })],
+      refund: [rq({ no: 'R0003', root: 'TM261219008', name: '林小姐', phone: '0933000444', sku: '6279', label: '咖 / M', pname: '麂皮短裙', why: '商品瑕疵', st: '待退款', got: '12/28', cond: '瑕疵', back: 60, cash: 550, due: '1/6' })],
+      done: [rq({ no: 'R0004', kind: '補寄', id: 'TM261228004', sku: '8835', label: '卡 / M', why: '', st: '已寄出', at: '12/28', shipNo: 'T0000002' })],
+      cost: me.role === 'owner' ? { month: '2026/12', total: 120, unit: 60, by: { '免運訂單': { n: 1, amt: 60 }, '補寄': { n: 1, amt: 60 } }, list: [{ row: 3, day: '2026/12/28', kind: '補寄', id: 'TM261228004', text: '王小姐', amt: 60, sys: 60 }, { row: 2, day: '2026/12/24', kind: '免運訂單', id: 'TM261223006', text: '周小姐', amt: 60, sys: 60 }] } : undefined };
     var res = R[action];
     if (action === 'admin_credit_add') res = Object.assign(R.admin_credit, { msg: '已登記（示意）' });
     if (res === undefined) res = { msg: '示意模式不會改資料', status: '已付款', label: d.color, code: 'DEMO', from: 999, total: 0 };
