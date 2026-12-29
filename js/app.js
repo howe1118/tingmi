@@ -167,19 +167,28 @@
     var s = pStatus(p);
     return (s === 'stock' ? '【現貨】' : s === 'preorder' ? '【預購】' : s === 'mixed' ? '【現貨／預購】' : '') + p.name;
   }
-  // 專屬連結（例如 tingmi.tw/?by=tingting）：記住是誰帶來的客人，7 天內下單都算她的
+  // 專屬連結（例如 tingmi.tw/?by=tingting）：在誰的網站下單就算誰的。只看現在的網址有沒有 ?by=，不記天數；
+  // 從 tingmi.tw 直接進來就是主網站，不算任何主播（12-29 使用者決定，取代原本 7 天內都算）
   var STAFF = CFG.staff || {}, REF = null;
+  // 換網址列但不多留一筆返回紀錄，也不重新整理
+  function swapHash(h) { history.replaceState(history.state, '', location.pathname + location.search + h); }
   (function () {
-    var m = location.search.match(/[?&]by=([^&#]+)/), now = Date.now();
-    try {
-      if (m) {
-        var code = decodeURIComponent(m[1]).toLowerCase(), name = STAFF[code];
-        if (!name) Object.keys(STAFF).forEach(function (k) { if (STAFF[k] === decodeURIComponent(m[1])) { code = k; name = STAFF[k]; } });
-        if (name) { REF = { code: code, name: name, t: now }; localStorage.setItem('tingmi_ref', JSON.stringify(REF)); if (!location.hash || location.hash === '#/') location.replace('#/by/' + code); }
-      }
-      if (!REF) { var s = JSON.parse(localStorage.getItem('tingmi_ref') || 'null'); if (s && now - s.t < 7 * 864e5 && STAFF[s.code]) REF = s; }
-    } catch (e) { }
+    var m = location.search.match(/[?&]by=([^&#]+)/), h = location.hash.match(/^#\/by\/([^\/?]+)/);
+    function find(v) {
+      try { v = decodeURIComponent(v); } catch (e) { }
+      if (STAFF[v.toLowerCase()]) return v.toLowerCase();
+      return Object.keys(STAFF).filter(function (k) { return STAFF[k] === v; })[0] || '';
+    }
+    var code = m ? find(m[1]) : '', hc = h ? find(h[1]) : '';
+    // 網址只有 #/by/主播、或前後寫的主播不同：以頁面上看到的那位為準，補成她的專屬連結
+    if (hc && hc !== code) { code = hc; history.replaceState(history.state, '', location.pathname + '?by=' + code + location.hash); }
+    if (code) REF = { code: code, name: STAFF[code] };
+    if (REF && (!location.hash || location.hash === '#/' || location.hash === '#')) swapHash('#/by/' + code);
   })();
+  // 這個網站的首頁：主播網站＝她的推薦頁，主網站＝首頁。主播網站裡不會連到主網站
+  var HOME = REF ? '#/by/' + REF.code : '#/', SHOP = REF ? HOME : '#/shop';
+  // 每個網站各自一個購物車，同一張訂單才不會混到兩位主播
+  var SITE_KEY = REF ? '_' + REF.code : '';
   // 直播專區：主播連結 tingmi.tw/?by=主播 的頁面上方就是直播商品（tingmi.tw/live?by=主播 也會轉到同一頁）
   var LIVE_KEY = 'tingmi_live', LIVE = false, LIVE_STATE = {}, LIVE_T0 = 0, LAST_RES = null;
   function markLive() {
@@ -189,8 +198,9 @@
   }
   (function () {
     try {
-      // 主播專屬連結（?by=）和直播專區是同一個入口：從主播連結來的客人（7 天內）直播中也用直播價
-      if (/^#\/live\b/.test(location.hash) || REF) markLive();
+      // 主播專屬連結（?by=）和直播專區是同一個入口：在主播網站裡，直播中就用直播價
+      if (REF) LIVE = true; // 不寫進手機，離開主播網站回主網站就不會還是直播價
+      else if (/^#\/live\b/.test(location.hash)) markLive();
       else if (Date.now() - Number(localStorage.getItem(LIVE_KEY) || 0) < 12 * 3600e3) LIVE = true;
     } catch (e) { }
   })();
@@ -231,14 +241,14 @@
     m.addEventListener('click', function (e) { if (e.target === m || e.target.closest('.modal-close,[data-close]')) m.remove(); });
     document.body.appendChild(m);
   }
-  // 造訪紀錄：打開網站時記一筆到後台「造訪紀錄」分頁；同一支手機 30 分鐘內只記一次
+  // 造訪紀錄：打開網站時記一筆到後台「造訪紀錄」分頁；同一支手機、同一個網站 30 分鐘內只記一次
   (function () {
     try {
       if (!CFG.sheetApi || DEMO || /^(localhost|127\.)/.test(location.hostname)) return;
-      var now = Date.now(), last = Number(localStorage.getItem('tingmi_visit_t') || 0);
+      var now = Date.now(), last = Number(localStorage.getItem('tingmi_visit_t' + SITE_KEY) || 0);
       var fromLink = /[?&]by=/.test(location.search);
       if (now - last < 30 * 60000 && !fromLink) return;
-      localStorage.setItem('tingmi_visit_t', String(now));
+      localStorage.setItem('tingmi_visit_t' + SITE_KEY, String(now));
       var vid = localStorage.getItem('tingmi_vid');
       if (!vid) { vid = Math.random().toString(36).slice(2, 10); localStorage.setItem('tingmi_vid', vid); }
       var host = ''; try { host = document.referrer ? new URL(document.referrer).hostname.replace(/^www\./, '') : ''; } catch (e) { }
@@ -269,9 +279,10 @@
     var list = mine.filter(function (p) { return inCat(p, cat); }), live = liveSection(false, cat);
     var nav = pool.length ? chips(cat, '#/by/' + code, function (c) { return c === cat || pool.some(function (p) { return inCat(p, c); }); }) : '';
     if (cat && !list.length) return nav + (live || '<p class="empty">' + esc(name) + ' 這裡目前沒有' + esc(cat) + '的商品，<a href="#/by/' + code + '">看 ' + esc(name) + ' 的全部款式</a>。</p>');
-    return nav + live + '<section class="section staff-head"><div class="section-head"><h1>' + esc(name) + ' 推薦<span class="en">Picks</span></h1><a href="#/shop">逛全部商品</a></div>' +
+    if (live && !mine.length) return nav + live; // 還沒設定推薦款時不放空的「推薦」標題
+    return nav + live + '<section class="section staff-head"><div class="section-head"><h1>' + esc(name) + ' 推薦<span class="en">Picks</span></h1></div>' +
       '<p class="cart-note">' + esc(name) + ' 在 IG 介紹的款式都在這裡，直接選顏色尺寸加入購物車就能下單。</p></section>' +
-      (list.length ? grid(list) : '<p class="empty">商品整理中，先看看<a href="#/shop">全部商品</a>。</p>');
+      (list.length ? grid(list) : '<p class="empty">商品整理中，請稍後再來看看。</p>');
   }
   function visible() { return PRODUCTS.filter(function (p) { return pStatus(p) !== 'hidden'; }); }
   function viewLive() { return liveSection(true) || '<section class="section live-head"><div class="section-head"><h1>直播專區<span class="en">Live</span></h1><a href="#/shop">逛全部商品</a></div></section>' +
@@ -291,7 +302,7 @@
       return c;
     }).join('');
     if (!list.length) return '';
-    return '<section class="section live-head"><div class="section-head">' + (asPage ? '<h1>' : '<h2>') + (host ? esc(host) + ' 的' : '') + '直播商品<span class="en">Live</span>' + (asPage ? '</h1>' : '</h2>') + '<a href="#/shop">逛全部商品</a></div>' +
+    return '<section class="section live-head"><div class="section-head">' + (asPage ? '<h1>' : '<h2>') + (host ? esc(host) + ' 的' : '') + '直播商品<span class="en">Live</span>' + (asPage ? '</h1>' : '</h2>') + (REF ? '' : '<a href="#/shop">逛全部商品</a>') + '</div>' +
       '<div class="live-banner' + (on ? ' on' : '') + '">' + banner + '</div>' +
       '<p class="cart-note">直播介紹的款式都在這裡，' + (list.some(function (p) { return p.liveNo; }) ? '照直播喊的號碼找，' : '') + '選好顏色尺寸加入購物車就能下單。</p>' +
       (liveUrl ? '<a class="btn ghost block" href="' + esc(liveUrl) + '" target="_blank" rel="noopener">回到直播間</a>' : '') + '</section>' +
@@ -299,7 +310,17 @@
   }
 
   // ---------- 購物車（存在這支手機的瀏覽器裡） ----------
-  var CART_KEY = 'tingmi_cart_v1';
+  var CART_KEY = 'tingmi_cart_v1' + SITE_KEY;
+  // 改版前從主播連結加的商品在舊購物車：第一次打開那位主播的網站時搬過去，之後不再用舊紀錄
+  (function () {
+    try {
+      var old = JSON.parse(localStorage.getItem('tingmi_ref') || 'null'); if (!old) return;
+      if (REF && old.code === REF.code && Date.now() - old.t < 7 * 864e5 && localStorage.getItem('tingmi_cart_v1') && !localStorage.getItem(CART_KEY)) {
+        localStorage.setItem(CART_KEY, localStorage.getItem('tingmi_cart_v1')); localStorage.removeItem('tingmi_cart_v1');
+      }
+      localStorage.removeItem('tingmi_ref');
+    } catch (e) { }
+  })();
   function cartLoad() {
     try {
       var c = JSON.parse(localStorage.getItem(CART_KEY) || '[]');
@@ -441,13 +462,13 @@
   // ---------- 商品頁 ----------
   function viewProduct(sku) {
     var p = bySku(sku);
-    if (!p || pStatus(p) === 'hidden') return '<p class="empty">找不到這個商品。<br><a class="btn ghost" href="#/shop" style="margin-top:12px">回到全部商品</a></p>';
+    if (!p || pStatus(p) === 'hidden') return '<p class="empty">找不到這個商品。<br><a class="btn ghost" href="' + SHOP + '" style="margin-top:12px">回到全部商品</a></p>';
     var photos = p.photos || [];
     var hasSize = p.sizes.length > 0;
     var notes = p.variants.filter(function (v) { return v.note; }).map(function (v) { return v.note; });
     notes = notes.filter(function (n, i) { return notes.indexOf(n) === i; });
     var ps = pStatus(p);
-    return '<a class="back-link" href="javascript:history.back()">← 返回</a>' +
+    return '<a class="back-link" id="backLink" href="' + HOME + '">← 返回</a>' +
       '<div class="pdp"><div>' +
       '<div class="pdp-gallery"><div class="pdp-track" id="track">' +
       (photos.length ? photos.map(function (x, i) { return imgTag(x.src, p.name + (x.color ? ' ' + x.color : ''), i === 0); }).join('') : '<div class="noimg">圖片待補</div>') +
@@ -661,7 +682,7 @@
   function viewCart() {
     var lines = cartLines();
     if (!lines.length) return '<div class="section"><div class="section-head"><h2>購物車<span class="en">Cart</span></h2></div></div>' +
-      '<p class="empty">購物車是空的。<br><a class="btn primary" href="#/shop" style="margin-top:14px">去逛逛</a></p>';
+      '<p class="empty">購物車是空的。<br><a class="btn primary" href="' + SHOP + '" style="margin-top:14px">去逛逛</a></p>';
     var total = lines.reduce(function (n, l) { return n + (l.ok ? l.subtotal : 0); }, 0);
     var qty = lines.reduce(function (n, l) { return n + (l.ok ? l.it.qty : 0); }, 0);
     var pr = calcPrice(total, qty, lines.filter(function (l) { return l.ok; }).map(function (l) { return { sku: l.p.sku, subtotal: l.subtotal }; })), ship = pr.ship;
@@ -859,8 +880,8 @@
       var ok = cartLines().filter(function (l) { return l.ok; });
       var btn = document.getElementById('submitBtn'); btn.disabled = true; btn.textContent = '送出中…'; show('');
       // 這次結帳的請求編號：網路重試或重按時沿用同一個，後台只會成立一筆訂單
-      var reqId = sessionStorage.getItem('tingmi_req');
-      if (!reqId) { reqId = 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); sessionStorage.setItem('tingmi_req', reqId); }
+      var reqId = sessionStorage.getItem('tingmi_req' + SITE_KEY);
+      if (!reqId) { reqId = 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); sessionStorage.setItem('tingmi_req' + SITE_KEY, reqId); }
       // 試算表後台用 text/plain 送出，瀏覽器才不會先多問一次（Apps Script 不回應那種詢問）
       fetch(SHEET_API || API + '/orders', {
         method: 'POST', headers: { 'Content-Type': SHEET_API ? 'text/plain;charset=utf-8' : 'application/json' },
@@ -875,7 +896,7 @@
         if (!res.ok) { btn.disabled = false; btn.textContent = '送出訂單'; show(res.error || '送出失敗，請再試一次'); return loadInventory().then(function () { }); }
         res.order.phone = phone; // 只存在客人自己的瀏覽器，給「我已付款」帶入
         sessionStorage.setItem('tingmi_last_order', JSON.stringify(res.order));
-        sessionStorage.removeItem('tingmi_req');
+        sessionStorage.removeItem('tingmi_req' + SITE_KEY);
         setCoupon(null); CREDIT = null; USE_CREDIT = false;
         cartSave([]);
         loadInventory().then(function () { location.hash = '#/done/' + res.order.id; });
@@ -913,7 +934,7 @@
       payForm(o.id, o.phone || '', o.grand != null ? o.grand : o.total)) +
       '<a class="btn ghost block" href="#/track?id=' + encodeURIComponent(o.id) + '" style="margin-top:14px">之後查訂單進度</a>' +
       '<button type="button" class="btn ghost block" id="doneLine" style="margin-top:8px">有問題？傳訂單給官方 LINE</button>' +
-      '<a class="btn ghost block" href="#/shop" style="margin-top:8px">繼續逛逛</a></div>' +
+      '<a class="btn ghost block" href="' + SHOP + '" style="margin-top:8px">繼續逛逛</a></div>' +
       '<script type="text/plain" id="doneText">' + esc(text) + '</script>';
   }
 
@@ -1613,7 +1634,7 @@
       pr.push('<div class="promo-card"><div class="pc-t">' + esc(p.name) + (p.to ? '<small>到 ' + esc(p.to) + '</small>' : '') + '</div><small>' + esc(promoText(p)) + '，結帳自動折抵，不用輸入優惠碼</small></div>');
     });
     if (pr.length) h += '<h2>🔥 進行中的活動</h2>' + pr.join('');
-    return h + '<a class="btn primary block" href="#/shop" style="margin-top:14px">去逛逛</a>';
+    return h + '<a class="btn primary block" href="' + SHOP + '" style="margin-top:14px">去逛逛</a>';
   }
   function bindPerks() {
     var box = document.getElementById('perkBox'); if (!box) return;
@@ -1744,7 +1765,30 @@
     PROMOS = [{ name: '示範・滿額折', type: 'amount', min: 3000, off: 300 }, { name: '示範・兩件 9 折', type: 'qty', min: 2, off: 9 }];
     PRODUCTS.slice(0, 3).forEach(function (p) { if (!p.listPrice) { p.listPrice = p.price; p.price = p.price - 100; } });
   }
+  // 記住這一頁是進站後的第幾頁：商品頁「← 返回」有上一頁才退回，直接從連結打開的就回這個網站的首頁
+  var DEPTH = 0;
+  function markDepth() {
+    var st = history.state;
+    if (st && typeof st.d === 'number') DEPTH = st.d;
+    else { DEPTH = st === null && routed ? DEPTH + 1 : 0; try { history.replaceState({ d: DEPTH }, ''); } catch (e) { } }
+    routed = true;
+  }
+  var routed = false;
+  document.addEventListener('click', function (e) {
+    if (e.target.closest && e.target.closest('#backLink') && DEPTH > 0) { e.preventDefault(); history.back(); }
+  });
+  // LOGO、下方「首頁」「分類」：主播網站都回她的頁面
+  if (REF) [].forEach.call(document.querySelectorAll('.wordmark, .tabbar a[data-tab="home"], .tabbar a[data-tab="shop"]'), function (a) { 
+    a.setAttribute('href', HOME);
+    a.addEventListener('click', function () { if (location.hash === HOME) window.scrollTo(0, 0); }); // 已經在她的頁面就回到最上面（分類按鈕在那裡）
+  });
   function route() {
+    markDepth();
+    // 主播網站裡碰到主網站的頁面（舊連結、手動改網址）一律換成她的頁面；在主網站打開 #/by/主播 就轉到她的網站
+    var hm = location.hash.match(/^#\/?([^\/?]*)(?:\/([^\/?]*))?/) || ['', '', ''], byCode = hm[1] === 'by' ? hm[2].toLowerCase() : '';
+    if (byCode && STAFF[byCode] && (!REF || byCode !== REF.code)) return location.replace(location.pathname + '?by=' + byCode + location.hash);
+    if (REF && (hm[1] === '' || hm[1] === 'live')) swapHash(HOME);
+    if (REF && hm[1] === 'shop') swapHash(HOME + (hm[2] ? '/' + hm[2] : ''));
     if (DEMO && !demoApplied) applyDemo();
     if (DEMO && !document.getElementById('demoBar')) {
       var bar = document.createElement('div'); bar.id = 'demoBar'; bar.className = 'demo-bar';
