@@ -131,6 +131,14 @@ h2.t{font-size:23px}
 .hero .bar{height:10px;background:rgba(255,255,255,.35);border-radius:5px;margin:12px 0 6px}.hero .bar i{display:block;height:10px;background:#fff;border-radius:5px}
 .li.pink{color:#d6457a;font-weight:700}
 h4{font-size:14.5px}
+.ccode{font-size:30px!important;letter-spacing:8px;text-align:center;font-weight:700;margin:4px 0 10px;height:62px}
+#kiosk{position:fixed;inset:0;background:#fff;z-index:99;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px}#kiosk .kc{font-size:min(20vw,210px);font-weight:800;letter-spacing:.04em;line-height:1.15;color:#d6457a;font-variant-numeric:tabular-nums}#kiosk .kb{width:min(70vw,760px);height:12px;background:#f3e6eb;border-radius:9px;overflow:hidden;margin:18px 0 26px}#kiosk .kb i{display:block;height:100%;background:#d6457a}#kiosk .kt{font-size:26px;font-weight:700}#kiosk .ks{font-size:19px;color:#777;margin-top:8px;line-height:1.6}
+.ckt{font-size:46px;font-weight:700;text-align:center;line-height:1.25}.ckb{padding:16px;font-size:18px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}.ch{text-align:center;font-size:13px;color:#888}.cd{background:#faf7f8;border-radius:9px;min-height:78px;padding:5px;min-width:0}.cd.e{background:none}.cd.now{outline:2px solid #d6457a}.cd>b{font-size:13px;color:#777}.cd>b i{display:none;font-style:normal;font-weight:400}
+.cs{display:block;width:100%;border-radius:6px;padding:3px 4px;margin-top:3px;font-size:12.5px;text-align:left;line-height:1.35}
+.tdb{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:center}.tdl>span:first-child{flex:1;min-width:0}.li>span:last-child .badge{white-space:nowrap}
+.row2>div,.row3>div{min-width:0}input[type=time],input[type=date]{width:100%;max-width:100%;min-width:0;-webkit-appearance:none;appearance:none;min-height:44px}
+@media (max-width:700px){.cal{grid-template-columns:1fr}.ch,.cd.e{display:none}.cd{min-height:0;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:7px 9px}.cd>b{width:74px;font-size:14px}.cd>b i{display:inline}.cs{width:auto;margin:0;padding:5px 9px;font-size:14px}}
 @media (max-width:900px){.row3{grid-template-columns:1fr 1fr}.row4{grid-template-columns:1fr 1fr}.set{grid-template-columns:1fr}.pays{grid-template-columns:repeat(4,1fr)}}
 .lsg{border-collapse:collapse;margin-top:10px}.lsg th,.lsg td{border:1px solid #e6e1e2;padding:6px;text-align:center;font-size:13px}.lsg th{background:#f7f4f5}
 .lsg td input[data-lq]{width:56px;padding:6px;text-align:center}.lpre{display:block;font-size:12px;color:#888;margin-top:3px}
@@ -206,6 +214,8 @@ h4{font-size:14.5px}
     { id: 'ship', name: '出貨', icon: '▣', r: 'os', m: 1 },
     { id: 'lookup', name: '查貨號／客人', icon: '⌕', r: 'os' },
     { id: 'pos', name: '門市結帳', icon: '▤', r: 'os', m: 1 },
+    { id: 'clock', name: '打卡', icon: '◷', r: 's', m: 1 },
+    { id: 'clock', name: '報到', icon: '◷', r: 'h', m: 1 },
     { id: 'remind', name: '催款名單', icon: '✉', r: 'os', m: 1 },
     { id: 'canceled', name: '已取消訂單', icon: '⊘', r: 'os' },
     { id: 'credit', name: '購物金', icon: '◇', r: 'os' },
@@ -216,8 +226,9 @@ h4{font-size:14.5px}
     { id: 'products', name: '商品與庫存', icon: '▦', r: 'os' },
     { id: 'listing', name: '上架商品', icon: '⇧', r: 'os' },
     { id: 'purchase', name: '進貨與到貨', icon: '⇩', r: 'os' },
-    { id: 'members', name: '會員與優惠', icon: '♡', r: 'o' },
+    { id: 'members', name: '會員與優惠', icon: '♡', r: 'os' },
     { id: 'report', name: '月報與獎金', icon: '▲', r: 'o' },
+    { id: 'att', name: '班表與出勤', icon: '◷', r: 'o' },
     { id: 'my', name: '我的獎金', icon: '★', r: 's' },
     { id: 'my', name: '我的業績', icon: '★', r: 'h', m: 1 },
     { id: 'settings', name: '設定與帳號', icon: '⚙', r: 'o' },
@@ -259,9 +270,10 @@ h4{font-size:14.5px}
     var who = me.name === me.roleZh ? me.name : me.name + '・' + me.roleZh;
     $('whoSide').textContent = '管理後台・' + who; $('whoTop').innerHTML = esc(who) + '　<u data-logout style="cursor:pointer">登出</u>';
     var h = location.hash.replace('#', '');
+    if (h === 'code') h = '';
     go(mine().some(function (p) { return p.id === h && !p.link; }) ? h : me.role === 'host' ? 'my' : 'home');
   }
-  function badgeOf(id) { var d = cache.home; return !d ? 0 : id === 'ship' ? d.toShip : id === 'remind' ? d.dueToday : id === 'orders' ? d.reported.length : id === 'returns' ? (d.rxWait || 0) + (d.rxRefund || 0) : 0; }
+  function badgeOf(id) { var d = cache.home; return !d ? 0 : id === 'ship' ? d.toShip : id === 'remind' ? d.dueToday : id === 'orders' ? d.reported.length : id === 'returns' ? (d.rxWait || 0) + (d.rxRefund || 0) : id === 'att' ? d.att || 0 : 0; }
   function drawNav() {
     $('navSide').innerHTML = mine().filter(function (p) { return !p.hideSide; }).map(function (p) {
       var b = badgeOf(p.id);
@@ -306,7 +318,6 @@ h4{font-size:14.5px}
   DRAW.home = function () {
     load('今日總覽', 'admin_home', {}, function (d) {
       cache.home = d; drawNav();
-      var owner = me.role === 'owner';
       var liveBadge = d.live === '沒有直播' ? '<span class="badge b-gry">沒有直播</span>' : '<span class="badge b-red">' + esc(d.live) + '</span>';
       main().innerHTML = head('今日總覽', esc(d.date) + '・直播狀態：' + liveBadge + '<button class="btn gray sm" data-redo>重新整理</button>') +
         '<div class="cards">' +
@@ -316,8 +327,9 @@ h4{font-size:14.5px}
         card('今天到期未付款', d.dueToday, '到催款名單提醒客人', 'go" data-go="remind') +
         card('今天已出貨', d.shippedToday, '已寄出貨通知') +
         (d.rxWait ? card('退換貨等寄回', d.rxWait, '收到後點這裡登記', 'go" data-go="returns') : '') +
-        (d.rxRefund ? card('退貨待退款', d.rxRefund, owner ? '轉帳後按已退款' : '等店主退款', (owner ? 'hot ' : '') + 'go" data-go="returns') : '') +
-        (owner ? card('今天訂單金額', money(d.salesToday), '應付金額合計') : '') +
+        (d.rxRefund ? card('退貨待退款', d.rxRefund, '轉帳後按已退款', 'hot go" data-go="returns') : '') +
+        (d.att ? card('請假、補卡等你同意', d.att, '點這裡處理', 'hot go" data-go="att') : '') +
+        card('今天訂單金額', money(d.salesToday), '應付金額合計') +
         '</div>' +
         '<div class="box"><h3>直播開關 <small>按了官網馬上生效</small></h3><div class="live">' +
         d.liveOpts.map(function (v) { return '<button data-live="' + esc(v) + '" class="' + (v === d.live ? 'on' : '') + '">' + esc(v) + '</button>'; }).join('') + '</div></div>';
@@ -718,7 +730,7 @@ h4{font-size:14.5px}
   DRAW.orders = function () { var my = ++orderSeq; load('訂單與對帳', 'admin_orders', { status: ui.orderStatus, q: ui.orderQ || '' }, function (d) { if (my === orderSeq) renderOrders(d); }); };
   function renderOrders(d) {
     cache.orders = d.list;
-    main().innerHTML = head('訂單與對帳', '核對入帳後按「確認已付款」，訂單就會進出貨' + (d.canEdit ? '' : '；取消訂單由店主處理')) +
+    main().innerHTML = head('訂單與對帳', '核對入帳後按「確認已付款」，訂單就會進出貨') +
       '<div class="chips">' + ORDER_TABS.map(function (s) { return '<button data-os="' + s + '" class="' + (ui.orderStatus === s ? 'on' : '') + '">' + (s || '全部') + (s && d.counts[s] ? ' ' + d.counts[s] : '') + '</button>'; }).join('') + '</div>' +
       '<div class="inrow" style="margin-bottom:12px"><input id="oq" placeholder="搜尋訂單編號、姓名、手機" value="' + esc(ui.orderQ || '') + '"><button class="btn dark" id="oqb">搜尋</button></div>' +
       (d.list.length ? '<div class="list">' + d.list.map(function (o) {
@@ -747,7 +759,7 @@ h4{font-size:14.5px}
     if (!o || !o.line) return toast('找不到訊息，請重新整理');
     copyText(o.line).then(function () { toast('已複製 ' + id + ' 的付款訊息，貼到客人的 LINE'); }, function () { toast('複製失敗，請重新整理再試'); });
   });
-  // 改價、包色、出清：忘了標、標錯，店主在這裡改（只改業績算法，不改價格）
+  // 改價、包色、出清：忘了標、標錯，在這裡改（只改業績算法，不改價格）
   function dealBox(f, items) {
     f.innerHTML = '<div class="muted" style="margin-bottom:6px">只改主播業績怎麼算，價錢不會變。同一款標成包色的，系統會用這幾件的單價平均。「出清」只當紀錄。</div>' + (items.length ? items.map(function (x) {
       return '<div data-drow="' + x.row + '" data-sku="' + esc(x.sku) + '" data-label="' + esc(x.label) + '" style="padding:8px 0;border-bottom:1px solid #eee"><div>' + esc(x.sku + ' ' + x.label) + ' ×' + x.qty + '　' + money(x.price) + '</div><div style="display:flex;gap:12px;align-items:center;margin-top:4px"><select aria-label="業績怎麼算">' +
@@ -865,7 +877,7 @@ h4{font-size:14.5px}
           '<div class="row2"><div><label class="f">件數</label><input data-rxf="qty" inputmode="numeric" value="' + esc(F.qty || 1) + '"></div><div><label class="f">每件售價</label><input data-rxf="price" inputmode="numeric" value="' + esc(F.price == null ? '' : F.price) + '"></div></div>' +
           '<label class="f">算誰的業績</label><select data-rxf="host"><option value="">不算主播業績</option>' + d.hosts.map(function (n) { return '<option' + (F.host === n ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select>' +
           '<label class="f">客人付錢了嗎？</label>' + rxSeg('got', [['1', '錢已收到'], ['0', '還沒收']], F.got) +
-          '<div class="note" style="margin:10px 0 0">會扣庫存、算業績' + (d.pickup ? '' : '，補寄運費 0 元（店家付）') + '。' + (F.got === '1' ? '店主核對入帳後才會排進出貨。' : F.got === '0' ? '登記後把付款訊息傳給客人，確認收款後才會排進出貨。' : '') + (v && v.mode === '預購' ? '這個規格是預購，要等到貨才能寄。' : '') + '</div>' : '') +
+          '<div class="note" style="margin:10px 0 0">會扣庫存、算業績' + (d.pickup ? '' : '，補寄運費 0 元（店家付）') + '。' + (F.got === '1' ? '核對入帳後才會排進出貨。' : F.got === '0' ? '登記後把付款訊息傳給客人，確認收款後才會排進出貨。' : '') + (v && v.mode === '預購' ? '這個規格是預購，要等到貨才能寄。' : '') + '</div>' : '') +
         '<div class="act"><button class="btn gray" data-rxback>回上一步</button><button class="btn" data-rxgo' + (p ? '' : ' disabled') + '>確定補登</button></div>';
     } else {
       var picks = d.items.filter(function (x) { return F.pick[x.i]; }), one = picks[0], shop = d.shop.indexOf(F.why) >= 0, ex = F.to === 'exchange';
@@ -924,7 +936,7 @@ h4{font-size:14.5px}
     F.el.querySelectorAll('input,select,button').forEach(function (x) { x.disabled = true; }); busy(b, '登記中…');
     api('admin_rx_' + act, data).then(function (r) {
       cache.home = null; RXF = null;
-      var T = { add: '已補登 ' + r.id + '。' + (r.got ? '店主核對入帳後就會排進出貨。' : '請把付款訊息傳給客人：到「待付款」找這張，按「複製 LINE 付款訊息」。'), reship: '已登記補寄 ' + r.id + '，10 分鐘內會出現在「出貨」。', 'return': '已登記退貨。收到客人寄回的商品後，到「退換貨」按收到。', exchange: '已登記換貨 ' + r.id + '，換的那件已經保留' + (r.type === '預購' ? '（預購，要等到貨）' : '') + '。收到客人寄回的商品後，到「退換貨」按收到。' }[act];
+      var T = { add: '已補登 ' + r.id + '。' + (r.got ? '到「訂單與對帳」核對入帳後，就會排進出貨。' : '請把付款訊息傳給客人：到「待付款」找這張，按「複製 LINE 付款訊息」。'), reship: '已登記補寄 ' + r.id + '，10 分鐘內會出現在「出貨」。', 'return': '已登記退貨。收到客人寄回的商品後，到「退換貨」按收到。', exchange: '已登記換貨 ' + r.id + '，換的那件已經保留' + (r.type === '預購' ? '（預購，要等到貨）' : '') + '。收到客人寄回的商品後，到「退換貨」按收到。' }[act];
       F.el.innerHTML = '<div class="sbig b-grn" style="background:#dff3e4;color:#1d7a3a">✓ ' + esc(T) + '</div>' + (r.text ? '<label class="f">傳給客人的運費訊息</label><pre>' + esc(r.text) + '</pre>' : '') +
         '<div class="act">' + (r.text ? '<button class="btn dark" data-rxcopy>複製 LINE 訊息</button>' : '') + (act === 'add' ? '<button class="btn gray" data-rxsee="' + (r.got ? '待核帳' : '待付款') + '">看這張訂單</button>' : act === 'reship' ? '<button class="btn gray" data-go="ship">去出貨</button>' : '<button class="btn gray" data-go="returns">去退換貨</button>') + '</div>';
       var c = F.el.querySelector('[data-rxcopy]'); if (c) c.onclick = function () { copyText(r.text).then(function () { toast('已複製，貼到客人的 LINE'); }, function () { toast('複製失敗，請長按上面的文字複製'); }); };
@@ -954,7 +966,7 @@ h4{font-size:14.5px}
         '<div class="sumr"><span>原訂單運費</span><span>不退</span></div>' + (credit ? '<div class="sumr"><span>其中退回購物金（自動）</span><span>−' + money(credit) + '</span></div>' : '') +
         '<div class="sumr big"><span>要轉帳給客人</span>' + (d.canRefund ? '<input data-rxcash inputmode="numeric" value="' + cash + '" aria-label="退款金額">' : '<span class="pink">' + money(cash) + '</span>') + '</div>' +
         '<div class="note" style="margin-top:8px">最晚退款日：' + esc(g[g.length - 1].due) + '（7 個工作天）</div>' +
-        (d.canRefund ? '<input data-rxhow placeholder="退款方式／客人帳號（選填）"><div class="act"><button class="btn" data-rxrefund>已退款</button></div>' : '<div class="s muted">等店主轉帳後按「已退款」</div>') + '</div>';
+        (d.canRefund ? '<input data-rxhow placeholder="退款方式／客人帳號（選填）"><div class="act"><button class="btn" data-rxrefund>已退款</button></div>' : '<div class="s muted">轉帳後按「已退款」</div>') + '</div>';
     }).join('');
     if (tab === 'done') body = d.done.map(function (r) {
       return '<div class="o" data-rxno="' + esc(r.no) + '">' + rxHead(r) + '<div class="items">' + rxLine(r) + '</div><div class="s"><b>' + esc(r.st) + '</b>' + (r.why ? '・' + esc(r.why) : '') + (r.cond ? '・' + esc(r.got) + ' 收到（' + esc(r.cond) + '）' : '') + (r.st === '已退款' ? '・' + esc(r.paidAt) + ' 退 ' + money(r.cash) + (r.credit ? '＋購物金 ' + money(r.credit) : '') + (r.how ? '（' + esc(r.how) + '）' : '') : '') + '</div>' +
@@ -983,7 +995,7 @@ h4{font-size:14.5px}
     var card = b.closest('[data-rxno]'), good = b.getAttribute('data-rxrecv') === '1', fee = card.querySelector('[data-rxfee]');
     card.querySelectorAll('[data-rxrecv]').forEach(function (x) { if (x !== b && x.dataset.sure) unsure(x); });
     if (!sure(b, good ? '收到，加回庫存？再按一次' : '收到，不加回庫存？再按一次')) return;
-    rxSend(b, 'admin_rx_receive', { no: card.getAttribute('data-rxno'), good: good, feePaid: !!(fee && fee.checked) }, function (r) { return r.st === '待退款' ? '已收到，等店主退款 ' + money(r.cash) : r.go ? '已收到，10 分鐘內排進出貨' : '已收到。客人的運費還沒收，店主到「訂單與對帳」確認已付款後才會出貨'; });
+    rxSend(b, 'admin_rx_receive', { no: card.getAttribute('data-rxno'), good: good, feePaid: !!(fee && fee.checked) }, function (r) { return r.st === '待退款' ? '已收到，要退款 ' + money(r.cash) : r.go ? '已收到，10 分鐘內排進出貨' : '已收到。客人的運費還沒收，到「訂單與對帳」確認已付款後才會出貨'; });
   });
   on('[data-rxcancel]', 'click', function (b) {
     if (!sure(b)) return;
@@ -1607,6 +1619,234 @@ h4{font-size:14.5px}
     if ($('mylink')) $('mylink').onclick = function () { copyText('https://' + d.link).then(function () { toast('已複製'); }); };
   }
 
+  // ---------- 打卡／報到、班表、請假（員工） ----------
+  var WD = ['日', '一', '二', '三', '四', '五', '六'];
+  function dZh(d) { return +d.slice(5, 7) + '/' + +d.slice(8); }
+  function dWd(d) { return WD[new Date(d + 'T00:00:00Z').getUTCDay()]; }
+  function hmZh(n) { var h = Math.floor(n / 60), m = Math.round(n % 60); return (h ? h + ' 小時' : '') + (m || !h ? (h ? ' ' : '') + m + ' 分' : ''); }
+  function monShift(m, n) { var d = new Date(m + '-15T00:00:00Z'); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 7); }
+  function monZh(m) { return m.slice(0, 4) + ' 年 ' + +m.slice(5) + ' 月'; }
+  function attTag(s) {
+    var b = function (c, t) { return '<span class="badge b-' + c + '">' + esc(t) + '</span>'; }, out = [];
+    if (s.leave) return b('blu', s.leave);
+    if (s.wait) out.push(b('yel', '等店主處理'));
+    if (s.st === 'absent') out.push(b('red', s.type === '上班' ? '曠職' : '沒到'));
+    else if (s.st === 'missing') out.push(b('red', '沒打卡'));
+    else if (s.st === 'notin') out.push(b('yel', '還沒到'));
+    else if (s.st === 'noout') out.push(b('red', '缺下班卡'));
+    else if (s.st === 'on') out.push(b('grn', '進行中'));
+    else if (s.st === 'skip') out.push(b('gry', '不計'));
+    if (s.in) {
+      var x = s.late > s.grace0 ? '晚到 ' + s.late + ' 分' : '', y = s.early > s.grace0 ? '早走 ' + s.early + ' 分' : '', z = [x, y].filter(String).join('、');
+      if (s.ask) out.push(b('yel', z + '，待確認')); else if (s.okd) out.push(b('grn', z + '，已同意')); else if (s.isLate || s.isEarly) out.push(b('red', z));
+      else if (s.st === 'done') out.push(b('grn', '準時'));
+    }
+    s.parts.forEach(function (p) { out.push(b('blu', p.type + ' ' + hmZh(p.min))); });
+    return out.join(' ');
+  }
+  function attRow(s, extra) { return '<div class="li"><span><b>' + dZh(s.day) + ' 週' + dWd(s.day) + '</b> ' + esc(s.type) + ' ' + s.from + '～' + s.to + (s.in || s.out ? '<br><span class="muted">實際 ' + (s.in || '沒打') + '～' + (s.out || '沒打') + '</span>' : '') + '</span><span style="text-align:right">' + attTag(s) + (extra || '') + '</span></div>'; }
+  function grace0(d, g) { d.forEach(function (s) { s.grace0 = g; }); return d; }
+  function getGeo() {
+    return new Promise(function (ok, no) {
+      if (!navigator.geolocation) { no(new Error('這個瀏覽器不能定位，請改用 Safari 或 Chrome 打開')); return; }
+      navigator.geolocation.getCurrentPosition(function (p) { ok({ lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }); }, function (e) {
+        no(new Error(e.code === 1 ? '沒有定位權限。請到手機設定允許瀏覽器使用位置；從 LINE 打開的話，請改用 Safari 或 Chrome' : '抓不到位置，請打開 GPS、靠近門口再試一次'));
+      }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+    });
+  }
+  function clockName() { return me.role === 'host' ? '報到' : '打卡'; }
+  DRAW.clock = function () { load(clockName(), 'admin_att_me', { month: ui.ckMonth || '' }, function (d) { grace0(d.today, d.grace); grace0(d.shifts, d.grace); cache.ck = d; renderClock(); }); };
+  function monBar(m) { return '<div class="inrow" style="margin-bottom:12px"><button class="btn sm gray" data-amon="' + monShift(m, -1) + '">‹ 上個月</button><b style="flex:1;text-align:center;font-size:17px">' + monZh(m) + '</b><button class="btn sm gray" data-amon="' + monShift(m, 1) + '">下個月 ›</button></div>'; }
+  on('[data-amon]', 'click', function (b) { var m = b.getAttribute('data-amon'); if (page === 'clock') { ui.ckMonth = m; DRAW.clock(); } else { ui.attMonth = m; DRAW.att(); } });
+  on('[data-cktab]', 'click', function (b) { ui.ckTab = b.getAttribute('data-cktab'); if (ui.ckTab === 'now' && ui.ckMonth) { ui.ckMonth = ''; DRAW.clock(); } else renderClock(); });
+  function codeIn() { return '<label class="f" style="text-align:center">看店裡電腦，輸入上面的 6 位數</label><input class="ccode" data-code inputmode="numeric" autocomplete="off" maxlength="7" placeholder="······" aria-label="打卡碼">'; }
+  function renderClock() {
+    var d = cache.ck, host = d.role === 'host', IN = host ? '到店報到' : '上班打卡', OUT = host ? '結束離開' : '下班打卡', tab = ui.ckTab || 'now', body = '';
+    if (tab === 'now') {
+      body = (d.located && d.kiosk ? '' : '<div class="box"><div class="note">店主還沒設定好' + (d.located ? '店裡電腦的打卡碼' : '店的位置') + '，設好才能' + clockName() + '。</div></div>') +
+        (d.today.length ? d.today.map(function (s) {
+          return '<div class="box" data-ck="' + s.id + '"><div class="muted" style="text-align:center">' + esc(s.type) + ' ' + s.from + '～' + s.to + '</div><div class="ckt" data-now>' + esc(d.now.slice(11)) + '</div>' +
+            (s.leave ? '<div style="text-align:center">' + attTag(s) + '</div>' : s.in && s.out ? '<div style="text-align:center;margin:6px 0">' + s.in + '～' + s.out + '　' + attTag(s) + '</div>' + codeIn() + '<button class="btn full gray" data-punch="下班">重新按' + OUT + '</button>'
+              : s.in ? '<div style="text-align:center;margin:6px 0">' + s.in + ' 已' + (host ? '報到' : '上班') + '　' + attTag(s) + '</div>' + codeIn() + '<button class="btn full ckb" data-punch="下班">' + OUT + '</button>'
+              : codeIn() + '<button class="btn full ckb" data-punch="上班">' + IN + '</button>') + '<div class="err" data-cke></div></div>';
+        }).join('') : '<div class="box"><div class="empty sm">今天沒有排班</div></div>') +
+        '<div class="box"><h3>最近紀錄</h3>' + (d.shifts.filter(function (s) { return s.st !== 'plan'; }).slice(-6).reverse().map(function (s) { return attRow(s); }).join('') || '<div class="empty sm">這個月還沒有紀錄</div>') + '</div>' +
+        '<button class="btn full gray" id="fxopen">忘記按，或人在店裡卻按不了：申請補卡</button><div id="fxbox"></div><div class="muted" style="margin-top:10px;line-height:1.6">只有按下按鈕那一刻會抓位置，用來確認你在店裡，不會一直追蹤。店裡電腦沒開或壞掉，就申請補卡。</div>';
+    } else if (tab === 'plan') {
+      body = monBar(d.month) + '<div class="box">' + (d.shifts.map(function (s) { return attRow(s); }).join('') || '<div class="empty sm">這個月還沒有班表</div>') + '</div>';
+    } else if (tab === 'leave') {
+      var next = d.shifts.filter(function (s) { return s.st === 'plan' || s.st === 'notin' || s.st === 'missing'; });
+      body = '<div class="box"><h3>請假</h3><div class="chips" id="lvt">' + d.leaveTypes.map(function (t, i) { return '<button data-lvt="' + t + '" class="' + (i ? '' : 'on') + '">' + t + '</button>'; }).join('') + '</div>' +
+        (host ? '<label class="f">哪一場</label><select id="lvs">' + (next.map(function (s) { return '<option value="' + s.id + '">' + dZh(s.day) + ' 週' + dWd(s.day) + ' ' + esc(s.type) + ' ' + s.from + '</option>'; }).join('') || '<option value="">這個月沒有可以請假的場次</option>') + '</select>'
+          : '<div class="row2"><div><label class="f">從哪天</label><input type="date" id="lvd" value="' + d.now.slice(0, 10) + '"></div><div><label class="f">到哪天</label><input type="date" id="lvd2" value="' + d.now.slice(0, 10) + '"></div></div><label class="tick" style="margin-top:12px"><input type="checkbox" id="lvpart">只請幾個小時</label><div class="row2 hide" id="lvtime"><div><label class="f">從幾點</label><input type="time" id="lvf"></div><div><label class="f">到幾點</label><input type="time" id="lve"></div></div>') +
+        '<label class="f">說明（可不填）</label><input id="lvw" maxlength="100"><button class="btn full" id="lvgo">送出</button><div class="muted" style="margin-top:8px">店主同意後才算請假。</div></div>' +
+        '<div class="box"><h3>我的申請</h3>' + (d.leaves.map(function (l) { return '<div class="li"><span><b>' + dZh(l.day) + '</b> ' + esc(l.type) + '<br><span class="muted">' + (l.from ? l.from + '～' + l.to : '整天') + '</span></span><span>' + stTag(l.st) + (l.st === '待同意' ? ' <button class="btn sm gray" data-lvx="' + l.id + '">取消</button>' : '') + '</span></div>'; }).join('') || '<div class="empty sm">沒有請假</div>') +
+        d.fixes.map(function (f) { return '<div class="li"><span><b>' + dZh(f.day) + '</b> 補卡：' + f.kind + ' ' + f.time + '</span><span>' + stTag(f.st) + '</span></div>'; }).join('') + '</div>';
+    } else {
+      var p = d.pay, L = d.shifts.filter(function (s) { return s.st !== 'plan'; }), cnt = function (f) { return L.filter(f).length; };
+      body = monBar(d.month) + '<div class="box"><div class="li"><span>排了幾' + (host ? '場' : '天') + '</span><b>' + d.shifts.length + '</b></div><div class="li"><span>' + (host ? '遲到' : '遲到早退') + '</span><b>' + cnt(function (s) { return host ? s.isLate : s.isLate || s.isEarly; }) + '</b></div><div class="li"><span>等店主確認</span><b>' + cnt(function (s) { return s.ask || s.wait; }) + '</b></div><div class="li"><span>' + (host ? '沒到也沒請假' : '曠職') + '</span><b>' + p.absent + '</b></div>' +
+        Object.keys(p.leaves).map(function (k) { return '<div class="li"><span>' + esc(k) + '</span><b>' + p.leaves[k] + ' 天</b></div>'; }).join('') + '</div>' +
+        '<div class="box"><h3>' + (host ? '拍攝薪資和準時獎金' : '扣款') + ' <small>目前試算，月底店主確認才算數</small></h3>' + p.items.map(function (x) { return '<div class="li"><span>' + esc(x.k) + '<br><span class="muted">' + esc(x.how) + '</span></span><b class="nowrap">' + (x.amt < 0 ? '−' + money(-x.amt) : money(x.amt)) + '</b></div>'; }).join('') +
+        (d.rule ? '<div class="muted" style="margin-top:8px;line-height:1.7">準時獎金 ' + money(d.rule.bonus) + '：' + (d.rule.lateMax > 1 ? '遲到不到 ' + d.rule.lateMax + ' 次發 ' + money(d.rule.latePay) + '，' : '') + '遲到 ' + d.rule.lateMax + ' 次或沒到 ' + d.rule.absMax + ' 次就沒有。病假照天數少發。</div>' : '') + '</div>';
+    }
+    main().innerHTML = head(clockName(), dZh(d.now.slice(0, 10)) + ' 週' + dWd(d.now.slice(0, 10)) + ' <button class="btn gray sm" data-redo>重新整理</button>') + '<div class="chips">' + [['now', clockName()], ['plan', '我的班表'], ['leave', '請假'], ['mine', '我的紀錄']].map(function (x) { return '<button data-cktab="' + x[0] + '" class="' + (tab === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>' + body;
+    if ($('fxopen')) $('fxopen').onclick = function () { openFix(); };
+    if ($('lvpart')) $('lvpart').onchange = function () { $('lvtime').classList.toggle('hide', !this.checked); };
+    if ($('lvgo')) $('lvgo').onclick = sendLeave;
+  }
+  function stTag(s) { return '<span class="badge b-' + (s === '待同意' ? 'yel' : s === '退回' ? 'red' : s === '取消' ? 'gry' : 'grn') + '">' + (s === '有效' ? '已同意' : esc(s)) + '</span>'; }
+  setInterval(function () { var e = document.querySelectorAll('[data-now]'); if (!e.length || DEMO) return; var t = new Date(Date.now() + 8 * 36e5).toISOString().slice(11, 16); e.forEach(function (x) { x.textContent = t; }); }, 5000);
+  on('[data-punch]', 'click', function (b) {
+    var box = b.closest('[data-ck]'), kind = b.getAttribute('data-punch'), er = box.querySelector('[data-cke]'), txt = b.textContent, ce = box.querySelector('[data-code]'), code = ce.value.replace(/\D/g, ''); er.textContent = '';
+    if (code.length !== 6) { er.textContent = '請先輸入店裡電腦上的 6 位數'; ce.focus(); return; }
+    busy(b, '定位中…');
+    getGeo().then(function (g) { b.textContent = '送出中…'; return api('admin_att_punch', { shift: box.getAttribute('data-ck'), kind: kind, lat: g.lat, lng: g.lng, acc: g.acc, code: code }); })
+      .then(function (r) { toast('已記錄 ' + r.time); DRAW.clock(); }).catch(function (e) { er.textContent = e.message.replace(/^GEO:/, ''); if (/打卡碼/.test(e.message)) ce.value = ''; b.disabled = false; b.textContent = txt; });
+  });
+  function openFix() {
+    var d = cache.ck, L = d.shifts.filter(function (s) { return s.st !== 'plan' && !s.leave; }).slice(-10).reverse(); d.today.forEach(function (s) { if (!s.leave && !L.some(function (x) { return x.id === s.id; })) L.unshift(s); });
+    if (!L.length) { toast('這個月沒有可以補的班'); return; }
+    $('fxbox').innerHTML = '<div class="box" style="margin-top:12px"><h3>申請補卡</h3><label class="f">哪一場</label><select id="fxs">' + L.map(function (s) { return '<option value="' + s.id + '">' + dZh(s.day) + ' ' + esc(s.type) + ' ' + s.from + '～' + s.to + '</option>'; }).join('') + '</select><div class="row2"><div><label class="f">補哪一張</label><select id="fxk"><option>上班</option><option>下班</option></select></div><div><label class="f">幾點</label><input type="time" id="fxt" value="' + new Date(Date.now() + 8 * 36e5).toISOString().slice(11, 16) + '"></div></div><label class="f">原因</label><input id="fxw" maxlength="100" placeholder="例如：忘記按、店裡電腦沒開"><button class="btn full" id="fxgo">送出給店主</button></div>';
+    var set = function () { var s = L.filter(function (x) { return x.id === $('fxs').value; })[0]; $('fxk').value = s.in ? '下班' : '上班'; }; set(); $('fxs').onchange = set;
+    if (me.role === 'host') { $('fxk').options[0].textContent = '到店報到'; $('fxk').options[0].value = '上班'; $('fxk').options[1].textContent = '結束離開'; $('fxk').options[1].value = '下班'; set(); }
+    $('fxgo').onclick = function () { var b = this; if (!$('fxw').value.trim()) { toast('請寫原因'); return; } busy(b, '送出中…'); api('admin_att_fix', { shift: $('fxs').value, kind: $('fxk').value, time: $('fxt').value, why: $('fxw').value.trim() }).then(function () { toast('已送出，等店主同意'); DRAW.clock(); }).catch(function (e) { toast(e.message); b.disabled = false; b.textContent = '送出給店主'; }); };
+    $('fxbox').scrollIntoView({ behavior: 'smooth' });
+  }
+  on('[data-lvt]', 'click', function (b) { b.parentNode.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); }); });
+  function sendLeave() {
+    var b = $('lvgo'), v = { type: document.querySelector('#lvt .on').getAttribute('data-lvt'), why: $('lvw').value.trim() };
+    if ($('lvs')) { v.shift = $('lvs').value; if (!v.shift) { toast('沒有可以請假的場次'); return; } }
+    else { v.day = $('lvd').value; v.dayTo = $('lvd2').value; if (v.dayTo < v.day) v.dayTo = v.day; if ($('lvpart').checked) { v.from = $('lvf').value; v.to = $('lve').value; if (!v.from || !v.to) { toast('請填幾點到幾點'); return; } } }
+    busy(b, '送出中…'); api('admin_att_leave', v).then(function () { toast('已送出，等店主同意'); DRAW.clock(); }).catch(function (e) { toast(e.message); b.disabled = false; b.textContent = '送出'; });
+  }
+  on('[data-lvx]', 'click', function (b) { busy(b, '…'); api('admin_att_leave_cancel', { id: b.getAttribute('data-lvx') }).then(function () { toast('已取消'); DRAW.clock(); }).catch(function (e) { toast(e.message); DRAW.clock(); }); });
+
+  // ---------- 店裡電腦的打卡碼畫面（tingmi.tw/admin/#code，不用登入） ----------
+  var KKEY = 'tm_clock_screen';
+  function showKiosk() {
+    var key = ''; try { key = localStorage.getItem(KKEY) || ''; } catch (e) { }
+    var box = document.createElement('div'); box.id = 'kiosk'; document.body.appendChild(box); document.title = '打卡碼';
+    $('login').classList.add('hide'); $('app').classList.add('hide');
+    var say = function (t, s) { box.innerHTML = '<div class="kt">' + esc(t) + '</div><div class="ks">' + esc(s) + '</div>'; };
+    if (!key) { say('這台電腦還沒設定成打卡碼螢幕', '請店主在這台電腦登入管理後台，到「班表與出勤」的「設定」按一次'); return; }
+    var codes = [], t0 = 0, left = 0, step = 30000, busyNow = false, next = 0, dead = false;
+    var idx = function () { var p = Date.now() - t0; return p < left ? 0 : 1 + Math.floor((p - left) / step); };
+    var pull = function () {
+      if (busyNow || Date.now() < next) return; busyNow = true; var s = Date.now();
+      api('admin_att_code', { key: key }).then(function (r) { codes = r.codes; t0 = Date.now() - Math.min(5000, (Date.now() - s) / 2); left = r.left; step = r.step; next = 0; }, function (e) {
+        if (/^KIOSK:/.test(e.message)) { dead = true; try { localStorage.removeItem(KKEY); } catch (x) { } say('這台電腦的打卡碼已經取消', '請店主重新設定'); } else next = Date.now() + 8000;
+      }).then(function () { busyNow = false; draw(); });
+    };
+    var draw = function () {
+      if (dead) return; var i = codes.length ? idx() : 99, c = codes[i]; if (i < 0 || i >= codes.length - 1) pull();
+      if (!c) { if (!box.querySelector('.kw')) box.innerHTML = '<div class="kt kw">打卡碼讀取中…</div><div class="ks">一直沒出現的話，請檢查這台電腦的網路</div>'; return; }
+      var p = Date.now() - t0, rest = i ? step - (p - left) % step : left - p;
+      if (!box.querySelector('.kc')) box.innerHTML = '<div class="kt">打卡碼</div><div class="kc"></div><div class="kb"><i></i></div><div class="kt" data-kn></div><div class="ks">在手機打開 tingmi.tw/admin，按「打卡」或「報到」，輸入上面的數字</div>';
+      box.querySelector('.kc').textContent = c.slice(0, 3) + ' ' + c.slice(3); box.querySelector('.kb i').style.width = Math.max(0, rest / step * 100) + '%';
+      box.querySelector('[data-kn]').textContent = new Date(Date.now() + 8 * 36e5).toISOString().slice(11, 16);
+    };
+    draw(); setInterval(draw, 500);
+    try { if (navigator.wakeLock) { var wl = function () { navigator.wakeLock.request('screen').catch(function () { }); }; wl(); document.addEventListener('visibilitychange', function () { if (!document.hidden) { wl(); draw(); } }); } } catch (e) { }
+  }
+
+  // ---------- 班表與出勤（店主） ----------
+  DRAW.att = function () { return load('班表與出勤', 'admin_att_board', { month: ui.attMonth || '' }, function (d) { var g = +(d.settings.filter(function (s) { return /寬限/.test(s.key); })[0] || {}).value || 0; grace0(d.shifts, g); cache.att = d; if (cache.home) cache.home.att = d.askLeave.length + d.askFix.length; drawNav(); renderAtt(); }); };
+  on('[data-attab]', 'click', function (b) { ui.attTab = b.getAttribute('data-attab'); renderAtt(); });
+  on('[data-attwho]', 'click', function (b) { ui.attWho = b.getAttribute('data-attwho'); renderAtt(); });
+  function attTodo(d) { return d.shifts.filter(function (s) { return s.ask || ((s.st === 'missing' || s.st === 'noout') && !s.wait); }); }
+  function attDo(act, v, msg, b) { if (b) busy(b, '…'); return api('admin_att_' + act, v).then(function (r) { toast(typeof msg === 'function' ? msg(r) : msg); var y = window.scrollY; return DRAW.att().then(function () { window.scrollTo(0, y); }); }).catch(function (e) { toast(e.message); if (b) unsure(b); }); }
+  function renderAtt() {
+    var d = cache.att, tab = ui.attTab || 'plan', todo = attTodo(d), n = todo.length + d.askLeave.length + d.askFix.length, body = '';
+    if (!d.people.some(function (p) { return p.name === ui.attWho; })) ui.attWho = '';
+    if (tab === 'plan') body = attPlan(d); else if (tab === 'todo') body = attTodoHtml(d, todo); else if (tab === 'pay') body = attPayHtml(d); else body = attSetHtml(d);
+    main().innerHTML = head('班表與出勤', '只有店主看得到全部 <button class="btn gray sm" data-redo>重新整理</button>') + '<div class="chips">' + [['plan', '班表'], ['todo', '等你處理' + (n ? ' ' + n : '')], ['pay', '薪水'], ['set', '設定']].map(function (x) { return '<button data-attab="' + x[0] + '" class="' + (tab === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>' + (tab === 'set' ? '' : monBar(d.month)) + body;
+    if ($('asgo')) bindPlan(d);
+    if ($('kkgo')) $('kkgo').onclick = function () {
+      var b = this; if (!sure(b, '這台是店裡的電腦嗎？再按一次')) return; busy(b, '設定中…');
+      api('admin_att_kiosk').then(function (r) { localStorage.setItem(KKEY, r.key); logout(); history.replaceState(null, '', '#code'); showKiosk(); }).catch(function (e) { toast(e.message); unsure(b); });
+    };
+    if ($('kkoff')) $('kkoff').onclick = function () { if (sure(this, '取消後大家不能打卡，確定？')) attDo('kiosk', { off: true }, '已取消', this); };
+    if ($('locgo')) $('locgo').onclick = function () { var b = this; busy(b, '定位中…'); getGeo().then(function (g) { return attDo('loc', g, function (r) { return '已設好（誤差約 ' + r.acc + ' 公尺）'; }, b); }).catch(function (e) { toast(e.message); b.disabled = false; b.textContent = '把這裡設成店的位置'; }); };
+  }
+  function attPlan(d) {
+    var who = ui.attWho, L = d.shifts.filter(function (s) { return s.st !== 'cancel' && (!who || s.name === who); }), first = new Date(d.month + '-01T00:00:00Z'), lead = (first.getUTCDay() + 6) % 7, days = new Date(Date.UTC(+d.month.slice(0, 4), +d.month.slice(5), 0)).getUTCDate(), h = '';
+    for (var i = 0; i < lead; i++) h += '<div class="cd e"></div>';
+    for (var k = 1; k <= days; k++) {
+      var day = d.month + '-' + ('0' + k).slice(-2), x = L.filter(function (s) { return s.day === day; });
+      h += '<div class="cd' + (day === d.today ? ' now' : '') + '"><b>' + k + '<i> 週' + dWd(day) + '</i></b>' + x.map(function (s) {
+        var c = s.leave ? 'blu' : s.st === 'absent' || s.st === 'missing' || s.st === 'noout' || s.isLate || s.isEarly ? 'red' : s.ask || s.wait ? 'yel' : s.type === '拍攝' ? 'pink' : s.type === '直播' ? 'pur' : 'gry';
+        return '<button class="cs b-' + c + '" data-ashift="' + s.id + '">' + (who ? '' : esc(s.name) + ' ') + (s.type === '上班' ? '' : esc(s.type)) + (s.leave ? esc(s.leave) : ' ' + s.from) + (s.st === 'missing' ? ' 沒打卡' : s.st === 'absent' ? (s.type === '上班' ? ' 曠職' : ' 沒到') : s.st === 'noout' ? ' 缺下班卡' : '') + (s.late > s.grace0 && !s.leave ? ' 晚' + s.late + '分' : '') + '</button>';
+      }).join('') + '</div>';
+    }
+    var host = d.people.filter(function (p) { return p.name === who; })[0], p0 = who && d.patterns[who] || {}, tip = '';
+    if (host && host.role === 'staff') { var wk = {}; L.forEach(function (s) { var t = new Date(s.day + 'T00:00:00Z'), m = new Date(t - ((t.getUTCDay() + 6) % 7) * 864e5).toISOString().slice(0, 10); wk[m] = wk[m] || {}; wk[m][s.day] = 1; }); var bad = Object.keys(wk).filter(function (m) { return Object.keys(wk[m]).length > 5; }).sort(); if (bad.length) tip = '<div class="note" style="margin-top:10px">' + bad.map(function (m) { return dZh(m); }).join('、') + ' 開始的那週排超過 5 天，勞基法要每 7 天休 2 天。</div>'; }
+    return '<div class="chips"><button data-attwho="" class="' + (who ? '' : 'on') + '">全部</button>' + d.people.map(function (p) { return '<button data-attwho="' + esc(p.name) + '" class="' + (who === p.name ? 'on' : '') + '">' + esc(p.name) + '</button>'; }).join('') + '</div>' +
+      '<div class="box"><div class="cal"><div class="ch">週一</div><div class="ch">週二</div><div class="ch">週三</div><div class="ch">週四</div><div class="ch">週五</div><div class="ch">週六</div><div class="ch">週日</div>' + h + '</div><div class="muted" style="margin-top:8px">點班可以改時間、取消、補登打卡。</div>' + tip + '</div><div id="asedit"></div>' +
+      '<div class="box"><h3>排班</h3>' + (who ? '<div class="row3"><div><label class="f">類型</label><select id="ast">' + d.types[host.role].map(function (t) { return '<option' + (p0.type === t ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select></div><div><label class="f">幾點開始</label><input type="time" id="asf" value="' + (p0.from || (host.role === 'staff' ? '14:00' : '19:00')) + '"></div><div><label class="f">幾點結束</label><input type="time" id="ase" value="' + (p0.to || '22:00') + '"></div></div>' +
+        '<label class="f">每週哪幾天</label><div class="chips" id="asw">' + [1, 2, 3, 4, 5, 6, 0].map(function (n) { return '<button data-aswd="' + n + '" class="' + ((p0.weekdays || []).indexOf(n) >= 0 ? 'on' : '') + '">' + WD[n] + '</button>'; }).join('') + '</div><button class="btn full" id="asgo">套用到 ' + monZh(d.month) + '</button><div class="muted" style="margin:8px 0 0">已經有班的日子不會重複排。這個月只會從今天開始排，過去的日子要補，用下面的「只排一天」。</div>' +
+        '<label class="f">或只排一天</label><div class="inrow"><input type="date" id="asd" value="' + (d.today.slice(0, 7) === d.month ? d.today : d.month + '-01') + '"><button class="btn dark" id="asone">排這天</button></div>' : '<div class="muted">先點上面的名字，再排他的班。</div>') +
+      '<button class="btn full gray" id="ascopy">' + (who ? esc(who) + '：' : '全部的人：') + '複製上個月的班表</button></div>' +
+      (who ? '<div class="box"><h3>幫 ' + esc(who) + ' 登記請假</h3><div class="row3"><div><label class="f">假別</label><select id="olt">' + d.leaveTypes[host.role].map(function (t) { return '<option>' + t + '</option>'; }).join('') + '</select></div><div><label class="f">從哪天</label><input type="date" id="old" value="' + d.today + '"></div><div><label class="f">到哪天</label><input type="date" id="old2" value="' + d.today + '"></div></div><button class="btn full dark" id="olgo">登記（直接算同意）</button></div>' : '') +
+      '<div class="box"><h3>這個月已同意的假</h3>' + (d.leaves.filter(function (l) { return !who || l.name === who; }).map(function (l) { return '<div class="li"><span><b>' + esc(l.name) + '</b> ' + dZh(l.day) + ' ' + esc(l.type) + ' <span class="muted">' + (l.from ? l.from + '～' + l.to : '整天') + '</span></span><button class="btn sm gray" data-adec="leave|' + l.id + '|0">取消這天</button></div>'; }).join('') || '<div class="empty sm">沒有</div>') + '</div>' +
+      '<button class="btn full gray" id="ascsv">下載 ' + monZh(d.month) + ' 出勤紀錄</button>';
+  }
+  function bindPlan(d) {
+    var who = ui.attWho, v = function () { return { name: who, month: d.month, type: $('ast').value, from: $('asf').value, to: $('ase').value }; };
+    var ok = function (r) { return r.added ? '已排 ' + r.added + ' 天' : '這些日子已經有班了'; };
+    $('asgo').onclick = function () { var x = v(); x.weekdays = [].map.call(document.querySelectorAll('#asw .on'), function (b) { return +b.getAttribute('data-aswd'); }); if (!x.weekdays.length) { toast('請選星期幾'); return; } x.remember = true; if (d.today.slice(0, 7) === d.month) x.start = d.today; attDo('shift_add', x, ok, this); };
+    $('asone').onclick = function () { var x = v(); x.days = [$('asd').value]; attDo('shift_add', x, ok, this); };
+    $('olgo').onclick = function () { attDo('leave_owner', { name: who, type: $('olt').value, day: $('old').value, dayTo: $('old2').value < $('old').value ? $('old').value : $('old2').value }, function (r) { return '已登記 ' + r.days + ' 天'; }, this); };
+  }
+  on('#ascopy', 'click', function (b) { attDo('copy', { month: cache.att.month, name: ui.attWho || '' }, function (r) { return r.added ? '已複製 ' + r.added + ' 天' : '沒有需要補的日子'; }, b); });
+  on('#ascsv', 'click', function () {
+    var d = cache.att, q = function (x) { x = String(x == null ? '' : x); if (/^[=+\-@]/.test(x)) x = "'" + x; return '"' + x.replace(/"/g, '""') + '"'; }, zh = { done: '已完成', leave: '請假', absent: '曠職／沒到', missing: '沒打卡', noout: '缺下班卡', plan: '還沒到', notin: '還沒到', on: '進行中', skip: '不計' };
+    var rows = [['日期', '姓名', '類型', '排定開始', '排定結束', '實際上班', '實際下班', '晚到分鐘', '早走分鐘', '請假', '狀態']].concat(d.shifts.filter(function (s) { return s.st !== 'cancel'; }).map(function (s) { return [s.day, s.name, s.type, s.from, s.to, s.in, s.out, s.late, s.early, s.leave || s.parts.map(function (p) { return p.type + p.min + '分'; }).join('、'), (zh[s.st] || '') + (s.okd ? '（店主同意）' : '')]; }));
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.map(function (r) { return r.map(q).join(','); }).join('\r\n')], { type: 'text/csv' })); a.download = '出勤紀錄-' + d.month + '.csv'; a.click();
+  });
+  on('[data-aswd]', 'click', function (b) { b.classList.toggle('on'); });
+  on('[data-ashift]', 'click', function (b) {
+    var s = cache.att.shifts.filter(function (x) { return x.id === b.getAttribute('data-ashift'); })[0];
+    $('asedit').innerHTML = '<div class="box" data-sid="' + s.id + '"><h3>' + esc(s.name) + ' ' + dZh(s.day) + ' 週' + dWd(s.day) + ' ' + esc(s.type) + ' <small>' + attTag(s) + '</small></h3><div class="row2"><div><label class="f">排定開始</label><input type="time" id="ef" value="' + s.from + '"></div><div><label class="f">排定結束</label><input type="time" id="ee" value="' + s.to + '"></div></div><div class="act"><button class="btn dark" id="esave">存排定時間</button><button class="btn gray" id="edel">取消這場</button></div>' +
+      '<div class="row2"><div><label class="f">實際' + (s.type === '上班' ? '上班' : '報到') + '</label><input type="time" id="ei" value="' + s.in + '"></div><div><label class="f">實際' + (s.type === '上班' ? '下班' : '離開') + '</label><input type="time" id="eo" value="' + s.out + '"></div></div><button class="btn full gray" id="etime">存實際時間（原本的紀錄會留著）</button>' + (s.ask || s.mark || s.st === 'missing' || s.st === 'noout' ? '<div class="act">' + markBtns(s) + '</div>' : '') + '</div>';
+    $('esave').onclick = function () { attDo('shift_set', { id: s.id, from: $('ef').value, to: $('ee').value }, '已改', this); };
+    $('edel').onclick = function () { if (sure(this, '確定取消？')) attDo('shift_set', { id: s.id, cancel: true }, '已取消這場', this); };
+    $('etime').onclick = function () { attDo('time_set', { id: s.id, in: $('ei').value, out: $('eo').value }, function (r) { return r.changed ? '已更正' : '時間沒有變'; }, this); };
+    $('asedit').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+  function markBtns(s) {
+    var m = function (k, t, c) { return '<button class="btn sm ' + c + '" data-amark="' + s.id + '|' + k + '">' + t + '</button>'; }, lateOnly = s.late > s.grace0;
+    if (s.mark) return '<span class="muted" style="align-self:center">已按「' + esc({ '同意': '同意', '照算': lateOnly ? '算遲到' : '算早退', '曠職': s.type === '上班' ? '算曠職' : '算沒到', '不計': '不計' }[s.mark] || s.mark) + '」</span>' + m('', '改回未處理', 'gray');
+    if (s.ask) return m('同意', lateOnly ? '同意晚到' : '同意早走', '') + m('照算', lateOnly ? '算遲到' : '算早退', 'gray');
+    return (s.st === 'missing' ? m('曠職', s.type === '上班' ? '算曠職' : '算沒到', 'gray') : '') + m('不計', '不計', 'gray');
+  }
+  on('[data-amark]', 'click', function (b) { var x = b.getAttribute('data-amark').split('|'); attDo('mark', { id: x[0], mark: x[1] }, '已記下', b); });
+  on('[data-adec]', 'click', function (b) { var x = b.getAttribute('data-adec').split('|'); if (x[2] === '0' && !sure(b, '確定？')) return; attDo('decide', { kind: x[0], id: x[1], yes: x[2] === '1' }, x[2] === '1' ? '已同意' : '已退回', b); });
+  function attTodoHtml(d, todo) {
+    var li = function (t, sub, btn) { return '<div class="li tdl"><span>' + t + '<br><span class="muted">' + sub + '</span></span><span class="tdb">' + btn + '</span></div>'; }, yn = function (k, id) { return '<button class="btn sm" data-adec="' + k + '|' + id + '|1">同意</button><button class="btn sm gray" data-adec="' + k + '|' + id + '|0">退回</button>'; };
+    return '<div class="box"><h3>請假、補卡 <small>全部月份</small></h3>' + (d.askLeave.map(function (l) { return li('<b>' + esc(l.name) + '</b> ' + dZh(l.day) + ' ' + esc(l.type), (l.from ? l.from + '～' + l.to : '整天') + (l.why ? '，' + esc(l.why) : ''), yn('leave', l.id)); }).join('') +
+      d.askFix.map(function (f) { return li('<b>' + esc(f.name) + '</b> ' + dZh(f.day) + ' 補' + (f.type === '上班' ? f.kind + '卡' : f.kind === '上班' ? '報到' : '離開') + ' ' + f.time, '班表 ' + f.plan + '，' + esc(f.why) + '<br>' + esc(f.at.slice(5).replace('-', '/')) + ' 送出', yn('fix', f.id)); }).join('') || '<div class="empty sm">沒有要處理的</div>') + '</div>' +
+      '<div class="box"><h3>晚到、早走、沒打卡 <small>' + monZh(d.month) + '</small></h3>' + (todo.map(function (s) { return li('<b>' + esc(s.name) + '</b> ' + dZh(s.day) + ' ' + esc(s.type) + ' ' + s.from + '～' + s.to, s.st === 'missing' ? '沒打卡也沒請假' : (s.in || '沒打') + '～' + (s.out || '沒打') + (s.late > s.grace0 ? '，晚到 ' + s.late + ' 分' : '') + (s.early > s.grace0 ? '，早走 ' + s.early + ' 分' : '') + (s.st === 'noout' ? '，缺下班卡' : ''), markBtns(s) + (s.st === 'missing' || s.st === 'noout' ? '<button class="btn sm gray" data-agofix="' + s.id + '">補時間</button>' : '')); }).join('') || '<div class="empty sm">沒有要處理的</div>') + '<div class="muted" style="margin-top:8px">晚到還沒按之前，先不算遲到、不扣錢。</div></div>';
+  }
+  on('[data-agofix]', 'click', function (b) { var id = b.getAttribute('data-agofix'); ui.attTab = 'plan'; ui.attWho = ''; renderAtt(); document.querySelector('[data-ashift="' + id + '"]').click(); });
+  function attPayHtml(d) {
+    return d.pay.map(function (p) {
+      var sum = p.items.reduce(function (n, x) { return n + x.amt; }, 0), c = p.confirmed, cs = c ? Object.keys(c.items).reduce(function (n, k) { return n + c.items[k]; }, 0) : 0, lv = Object.keys(p.leaves);
+      return '<div class="box"><h3>' + esc(p.name) + (c ? ' <span class="badge b-' + (cs === sum ? 'grn' : 'yel') + '">' + (cs === sum ? '已確認' : '確認後有變動') + '</span>' : '') + '</h3><div class="muted" style="margin-bottom:6px">' + p.shifts + ' ' + (p.role === 'host' ? '場' : '天') + '，遲到 ' + p.late + ' 次，' + (p.role === 'host' ? '沒到 ' : '曠職 ') + p.absent + ' 次' + lv.map(function (k) { return '，' + esc(k) + ' ' + p.leaves[k] + ' 天'; }).join('') + '</div>' +
+        (p.role === 'staff' ? '<div class="sumr"><span>底薪</span><span>' + money(p.base) + '</span></div><div class="muted">一天 ' + Math.round(p.dayPay * 10) / 10 + ' 元，一小時 ' + Math.round(p.hourPay * 10) / 10 + ' 元</div>' + p.lines.map(function (x) { return '<div class="sumr"><span>' + dZh(x.day) + ' ' + esc(x.text) + '</span><span>−' + x.amt + '</span></div>'; }).join('') + '<div class="sumr big"><span>扣完的底薪</span><span>' + money(p.base + sum) + '</span></div><div class="muted">毛利獎金另外算，不受影響</div>' + (p.sickYear > 30 ? '<div class="note">今年病假已經 ' + p.sickYear + ' 天，超過 30 天的部分請自己確認怎麼給。</div>' : '')
+          : p.items.map(function (x) { return '<div class="sumr"><span>' + esc(x.k) + '<br><span class="muted">' + esc(x.how) + '</span></span><span>' + money(x.amt) + '</span></div>'; }).join('') + '<div class="sumr big"><span>合計</span><span>' + money(sum) + '</span></div><div class="muted">件數業績另外算，不受影響</div>') +
+        (p.ask ? '<div class="note" style="margin-top:8px">還有 ' + p.ask + ' 次晚到或早走沒處理，現在先不算。</div>' : '') +
+        (p.ready ? (c && cs === sum ? '<div class="muted" style="margin-top:8px">' + esc(c.at) + ' 已確認，月報已經算進去</div>' : '<button class="btn full" data-aconf="' + esc(p.name) + '|' + sum + '">' + (c ? '重新確認（原本 ' + money(cs) + '）' : '確認，算進月報') + '</button>') : '<div class="muted" style="margin-top:8px">' + esc(p.why) + '，處理完才能確認。</div>') + '</div>';
+    }).join('');
+  }
+  on('[data-aconf]', 'click', function (b) { var x = b.getAttribute('data-aconf').split('|'); if (!sure(b, '確定？再按一次就算進月報')) return; attDo('confirm', { month: cache.att.month, name: x[0], expect: +x[1] }, '已確認，月報已更新', b); });
+  function attSetHtml(d) {
+    return '<div class="box"><h3>店的位置 ' + (d.located ? '<span class="badge b-grn">已設定</span>' : '<span class="badge b-red">還沒設定</span>') + '</h3><div class="muted" style="line-height:1.7">請用手機，人在店裡按一次。搬家或打卡一直說離太遠，再重新按。</div><button class="btn full" id="locgo">把這裡設成店的位置</button></div>' +
+      '<div class="box"><h3>店裡電腦的打卡碼 ' + (d.kiosk ? '<span class="badge b-grn">已設定</span>' : '<span class="badge b-red">還沒設定</span>') + '</h3><div class="muted" style="line-height:1.7">' + (d.kiosk ? esc(d.kiosk.at) + ' 設定' + (d.kiosk.seen ? '，最後顯示 ' + esc(d.kiosk.seen.slice(5).replace('-', '/')) : '，最近 6 小時沒有打開') + '<br>' : '') + '請用店裡那台電腦登入後按一次。按完會變成打卡碼畫面，並自動把你登出。之後每天開店打開 tingmi.tw/admin/#code 就好。</div><button class="btn full' + (d.kiosk ? ' gray' : '') + '" id="kkgo">' + (d.kiosk ? '改用這台電腦（原本那台會失效）' : '把這台電腦設成打卡碼螢幕') + '</button>' + (d.kiosk ? '<div class="act"><button class="btn gray" id="kkoff">取消打卡碼螢幕</button></div>' : '') + '</div>' +
+      '<div class="box"><h3>金額和規則</h3>' + d.settings.map(function (s) { return '<div class="set"><div><b>' + esc(s.key) + '</b><div class="muted">' + esc(s.note) + '</div></div><div class="inrow"><input inputmode="numeric" value="' + esc(s.value) + '" data-asv="' + esc(s.key) + '"><button class="btn sm dark" data-ass="' + esc(s.key) + '">存</button></div></div>'; }).join('') + '<div class="muted" style="margin-top:8px">改了以後，還沒確認的月份會照新的算。已確認的不會動，要重新按確認才會改。</div></div>' +
+      '<div class="box"><h3>誰有帳號</h3>' + d.people.map(function (p) { return '<div class="li"><span>' + esc(p.name) + '</span>' + (p.account ? '<span class="badge b-grn">可以登入</span>' : '<button class="btn sm gray" data-go="settings">還沒開帳號，去新增</button>') + '</div>'; }).join('') + '</div>';
+  }
+  on('[data-ass]', 'click', function (b) { var k = b.getAttribute('data-ass'); attDo('set', { key: k, value: b.parentNode.querySelector('input').value.trim() }, '「' + k + '」已儲存', b); });
+
   // ---------- 設定與帳號 ----------
   DRAW.settings = function () {
     loading('設定與帳號'); var here = page;
@@ -1673,10 +1913,10 @@ h4{font-size:14.5px}
         { done: true, name: '鄭小姐', phone: '0966000789', ids: ['TM261218012', 'TM261218014'], amount: 2380, due: '12/19 12:00', mail: '沒有 Email', status: '已過期限，18:00 自動取消', key: 'b', text: '鄭小姐 您好～…' }],
       admin_credit: { info: d.phone ? { name: '黃小姐', balance: 540, parts: [{ bal: 440, min: 0, exp: '' }, { bal: 100, min: 1000, exp: '2027/1/31' }] } : null,
         recent: [{ name: '黃小姐', phone: '0912000456', amount: 100, note: '活動贈送', by: '小魚', result: '✓ 已登記 12/19 15:20' }] },
-      admin_orders: { canEdit: me.role === 'owner', counts: { '待核帳': 3, '待付款': 9, '已付款': 31, '已出貨': 120, '已取消': 14 }, list: [
+      admin_orders: { canEdit: true, counts: { '待核帳': 3, '待付款': 9, '已付款': 31, '已出貨': 120, '已取消': 14 }, list: [
         { id: 'TM261219011', made: '12/19 14:02', status: '待核帳', name: '王小姐', phone: '0911000222', ship: '7-11 取貨', store: '中友', goods: 1220, fee: 60, disc: 0, credit: 0, due: 1280, report: '轉帳 末五碼 32871', reportAt: '12/19 14:30', items: ['2447 燕麥 F ×1', '9676 黑 S ×1【預購】'] },
         { id: 'TM261219008', made: '12/19 12:40', status: '待核帳', name: '陳小姐', phone: '0922000333', ship: '7-11 取貨', store: '一中', goods: 830, fee: 60, disc: 0, credit: 0, due: 890, report: 'LINE Pay', reportAt: '12/19 13:05', items: ['8835 卡 M ×1'], ref: '庭庭' }] },
-      admin_products: { canEdit: me.role === 'owner', categories: ['上衣', '洋裝', '外套', '褲子', '裙子', '套裝', '鞋子'], fields: ['商品名稱', '分類', '售價', '優惠價', '優惠開始', '優惠結束', '直播價', '推薦價', '上架', '今天直播', '售完轉預購', '負責人', '預購截止', '下架時間'], list: [
+      admin_products: { canEdit: true, categories: ['上衣', '洋裝', '外套', '褲子', '裙子', '套裝', '鞋子'], fields: ['商品名稱', '分類', '售價', '優惠價', '優惠開始', '優惠結束', '直播價', '推薦價', '上架', '今天直播', '售完轉預購', '負責人', '預購截止', '下架時間'], list: [
         { sku: '2447', photos: 4, stock: 6, f: { '商品名稱': '半高領抓皺內刷絨打底衣', '分類': '上衣', '售價': '450', '直播價': '390', '上架': '是', '售完轉預購': '是' }, variants: [{ label: '燕麥 / F', mode: '現貨', qty: 2 }, { label: '杏 / F', mode: '現貨', qty: 4 }, { label: '黑 / F', mode: '預購', qty: 0 }] },
         { sku: '8835', photos: 2, stock: 3, f: { '商品名稱': '羊羔絨單扣短褲', '分類': '褲子', '售價': '490', '優惠價': '450', '上架': '是' }, variants: [{ label: '卡 / M', mode: '現貨', qty: 3 }, { label: '黑 / L', mode: '現貨', qty: 0 }] }] },
       admin_purchase: { waiting: 186, scans: [{ code: '6669-BK-M', result: '✓ 6669 黑 M 到 2/3', at: '12/19 15:10' }], list: [
@@ -1719,10 +1959,10 @@ h4{font-size:14.5px}
     R.admin_rx_return = { nos: ['R0009'] }; R.admin_rx_reship = { id: 'TM261228009', nos: ['R0009'] }; R.admin_rx_add = { id: 'TM261228009', type: '現貨', got: d.got, amount: 390 };
     R.admin_rx_exchange = { no: 'R0009', id: 'TM261228009', fee: d.fee ? 60 : 0, type: '現貨', text: d.fee ? '王小姐 您好，已幫您登記換貨 ✨\n\n換貨寄出的運費 NT$60 再麻煩您付款。\n收到您寄回的商品後，我們就會安排寄出。' : '' };
     R.admin_rx_receive = { st: '待退款', cash: 450, credit: 0 }; R.admin_rx_cancel = { st: '已取消' }; R.admin_rx_refund = { cash: +d.cash || 0, credit: 0 }; R.admin_rx_cost = { amount: d.amount };
-    R.admin_rx_list = { canRefund: me.role === 'owner', wait: [rq({}), rq({ no: 'R0002', kind: '換貨', root: 'TM261221003', id: 'TM261228003', name: '陳小姐', phone: '0922000333', sku: '8835', label: '卡 / M', to: '黑 / L', pname: '羊羔絨單扣短褲', why: '尺寸不合', at: '12/27', fee: 60 })],
+    R.admin_rx_list = { canRefund: true, wait: [rq({}), rq({ no: 'R0002', kind: '換貨', root: 'TM261221003', id: 'TM261228003', name: '陳小姐', phone: '0922000333', sku: '8835', label: '卡 / M', to: '黑 / L', pname: '羊羔絨單扣短褲', why: '尺寸不合', at: '12/27', fee: 60 })],
       refund: [rq({ no: 'R0003', root: 'TM261219008', name: '林小姐', phone: '0933000444', sku: '6279', label: '咖 / M', pname: '麂皮短裙', why: '商品瑕疵', st: '待退款', got: '12/28', cond: '瑕疵', back: 60, cash: 550, due: '1/6' })],
       done: [rq({ no: 'R0004', kind: '補寄', id: 'TM261228004', sku: '8835', label: '卡 / M', why: '', st: '已寄出', at: '12/28', shipNo: 'T0000002' })],
-      cost: me.role === 'owner' ? { month: '2026/12', total: 120, unit: 60, by: { '免運訂單': { n: 1, amt: 60 }, '補寄': { n: 1, amt: 60 } }, list: [{ row: 3, day: '2026/12/28', kind: '補寄', id: 'TM261228004', text: '王小姐', amt: 60, sys: 60 }, { row: 2, day: '2026/12/24', kind: '免運訂單', id: 'TM261223006', text: '周小姐', amt: 60, sys: 60 }] } : undefined };
+      cost: me.role !== 'host' ? { month: '2026/12', total: 120, unit: 60, by: { '免運訂單': { n: 1, amt: 60 }, '補寄': { n: 1, amt: 60 } }, list: [{ row: 3, day: '2026/12/28', kind: '補寄', id: 'TM261228004', text: '王小姐', amt: 60, sys: 60 }, { row: 2, day: '2026/12/24', kind: '免運訂單', id: 'TM261223006', text: '周小姐', amt: 60, sys: 60 }] } : undefined };
     var res = R[action];
     if (action === 'admin_credit_add') res = Object.assign(R.admin_credit, { msg: '已登記（示意）' });
     if (res === undefined) res = { msg: '示意模式不會改資料', status: '已付款', label: d.color, code: 'DEMO', from: 999, total: 0 };
@@ -1730,6 +1970,7 @@ h4{font-size:14.5px}
   }
 
   // ---------- 開始 ----------
+  if (location.hash === '#code' && !DEMO) { showKiosk(); return; }
   if (DEMO) {
     $('demoBar').classList.remove('hide');
     var dr = DEMO[1];
