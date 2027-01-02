@@ -726,7 +726,7 @@ h4{font-size:14.5px}
         return '<div class="o" data-oid="' + esc(o.id) + '"><div class="h"><span>' + esc(o.id) + '　' + esc(o.made) + (o.rx ? ' ' + rxBadge(o.rx.kind) : '') + '</span><span class="badge ' + st + '">' + esc(o.status) + '</span></div>' +
           '<div class="n">' + esc(o.name) + (o.phone ? '<a href="tel:' + esc(o.phone) + '">' + esc(o.phone) + '</a>' : '') + '</div>' +
           '<div class="s">' + esc(o.ship) + (o.store ? '・' + esc(o.store) : '') + (o.ref ? '・推薦人 ' + esc(o.ref) : '') + '</div>' +
-          '<div class="items">' + esc(o.items.join('\n')).replace(/【預購】/g, ' <span class="badge b-yel">預購</span>') + '</div>' +
+          '<div class="items">' + esc(o.items.join('\n')).replace(/【預購】/g, ' <span class="badge b-yel">預購</span>').replace(/【(降價|包色|出清)】/g, ' <span class="badge b-yel">$1</span>').replace(/【低於成本】/g, ' <span class="badge b-red">低於成本</span>') + '</div>' +
           rxOrderNote(o) + (o.addons ? addonNote(o.addons) : '') + (o.addonOf ? '<div class="note"><b>這是 ' + esc(o.addonOf) + ' 的加買補款</b>：' + (o.status === '已付款' ? '款項已收，約 10 分鐘內會自動併進原訂單' : '確認已付款後會自動併進原訂單，同一箱寄') + '</div>' : '') +
           '<div class="amt"><span>商品 ' + money(o.goods) + '</span><span>運費 ' + money(o.fee) + '</span>' + (o.disc ? '<span>折扣 −' + money(o.disc) + '</span>' : '') + (o.credit ? '<span>購物金 −' + money(o.credit) + '</span>' : '') + '<b>應付 ' + money(o.due) + '</b></div>' +
           (o.report ? '<div class="note">付款回報：' + esc(o.report) + (o.reportAt ? '（' + esc(o.reportAt) + '）' : '') + '</div>' : '') +
@@ -736,6 +736,7 @@ h4{font-size:14.5px}
           (o.line || o.status === '待付款' || o.status === '待核帳' || o.status === '已付款' ? '<div class="act">' + (!o.addonOf && (o.status === '待付款' || o.status === '待核帳' || o.status === '已付款') ? '<button class="btn gray" data-oship>改出貨方式</button>' : '') + (o.line ? '<button class="btn dark" data-oline>複製 LINE 付款訊息</button>' : '') + '</div>' : '') +
           ((o.status === '待付款' || o.status === '待核帳' || o.status === '已付款') ? '<div class="act">' +
             (d.canEdit ? '<button class="btn gray" data-ocancel>取消訂單</button>' : '') + (!o.addonOf && !(o.rx && o.rx.kind !== '補登') && o.items.some(function (t) { return /【預購】/.test(t); }) && o.items.some(function (t) { return !/【預購】/.test(t); }) ? '<button class="btn gray" data-osplit>拆成現貨／預購兩張</button>' : '') + (o.status !== '已付款' && !(o.rx && o.rx.wait) ? '<button class="btn" data-opaid>確認已付款</button>' : '') + '</div>' : '') +
+          (d.canEdit && o.status !== '已取消' ? '<div style="text-align:right;margin-top:8px"><button class="btn gray sm" data-odeal>業績標記</button></div>' : '') +
           (o.status === '已出貨' && !o.addonOf && !(o.rx && o.rx.kind === '補寄') ? '<div class="act"><button class="btn gray" data-rxopen="reship">補寄</button><button class="btn gray" data-rxopen="back">退換貨</button></div>' : '') + '</div>';
       }).join('') + '</div>' : '<div class="empty">沒有符合的訂單</div>');
     $('oqb').onclick = function () { ui.orderQ = $('oq').value.trim(); if (ui.orderQ) ui.orderStatus = ''; DRAW.orders(); };
@@ -745,6 +746,28 @@ h4{font-size:14.5px}
     var id = b.closest('[data-oid]').getAttribute('data-oid'), o = (cache.orders || []).filter(function (x) { return x.id === id; })[0];
     if (!o || !o.line) return toast('找不到訊息，請重新整理');
     copyText(o.line).then(function () { toast('已複製 ' + id + ' 的付款訊息，貼到客人的 LINE'); }, function () { toast('複製失敗，請重新整理再試'); });
+  });
+  // 改價、包色、出清：忘了標、標錯，店主在這裡改（只改業績算法，不改價格）
+  function dealBox(f, items) {
+    f.innerHTML = '<div class="muted" style="margin-bottom:6px">只改主播業績怎麼算，價錢不會變。同一款標成包色的，系統會用這幾件的單價平均。「出清」只當紀錄。</div>' + (items.length ? items.map(function (x) {
+      return '<div data-drow="' + x.row + '" data-sku="' + esc(x.sku) + '" data-label="' + esc(x.label) + '" style="padding:8px 0;border-bottom:1px solid #eee"><div>' + esc(x.sku + ' ' + x.label) + ' ×' + x.qty + '　' + money(x.price) + '</div><div style="display:flex;gap:12px;align-items:center;margin-top:4px"><select aria-label="業績怎麼算">' +
+        [['', '照直播價或原價'], ['降價', '降價'], ['包色', '包色']].map(function (k) { return '<option value="' + k[0] + '"' + ((x.kind === '照價' ? '' : x.kind) === k[0] ? ' selected' : '') + '>' + k[1] + '</option>'; }).join('') +
+        '</select><label style="display:flex;align-items:center;gap:6px;white-space:nowrap;margin:0"><input type="checkbox" style="width:auto"' + (x.clear ? ' checked' : '') + '> 出清</label></div></div>';
+    }).join('') + '<div style="text-align:right;margin-top:8px"><button class="btn dark sm" data-dsave>儲存</button></div>' : '<div>這張沒有可以標的商品</div>');
+  }
+  on('[data-odeal]', 'click', function (b) {
+    var card = b.closest('[data-oid]'), old = card.querySelector('.dealform'); if (old) { old.remove(); return; }
+    busy(b, '讀取中…');
+    api('admin_deal_info', { id: card.getAttribute('data-oid') }).then(function (r) {
+      var f = document.createElement('div'); f.className = 'box dealform'; f.style.marginTop = '10px'; dealBox(f, r.items); card.appendChild(f);
+    }).catch(function (e) { toast(e.message); }).then(function () { b.disabled = false; b.textContent = '業績標記'; });
+  });
+  on('[data-dsave]', 'click', function (b) {
+    var card = b.closest('[data-oid]'), f = b.closest('.dealform');
+    var items = [].map.call(f.querySelectorAll('[data-drow]'), function (d) { return { row: +d.getAttribute('data-drow'), sku: d.getAttribute('data-sku'), label: d.getAttribute('data-label'), kind: d.querySelector('select').value, clear: d.querySelector('input').checked }; });
+    busy(b, '儲存中…');
+    api('admin_deal_set', { id: card.getAttribute('data-oid'), items: items }).then(function (r) { toast('已存好，月報幾分鐘內會更新'); dealBox(f, r.items); })
+      .catch(function (e) { toast(e.message); b.disabled = false; b.textContent = '儲存'; });
   });
   on('[data-oship]', 'click', function (b) {
     var card = b.closest('[data-oid]'), id = card.getAttribute('data-oid'), o = (cache.orders || []).filter(function (x) { return x.id === id; })[0] || {};
@@ -1563,6 +1586,7 @@ h4{font-size:14.5px}
       '<div class="inrow" style="margin-bottom:14px;max-width:420px"><input id="rm" placeholder="看別月：例如 2026/11"><button class="btn dark" id="rmb">查看</button></div>' +
       '<div class="cards">' + card('月份', d.month, '') + blocks.slice(0, 1).map(function (b) { return b.slice(1).map(function (r) { return card(r[0], r[1], ''); }).join(''); }).join('') + '</div>' +
       blocks.slice(1).map(function (b) { var title = b[0].filter(String).length === 1 ? b[0][0] : ''; return '<div class="box">' + (title ? '<h3>' + esc(title) + '</h3>' : '') + table(title ? b.slice(1) : b) + '</div>'; }).join('') +
+      (d.deals && d.deals.length > 1 ? '<div class="box"><h3>改價、包色、出清明細</h3><div class="muted">紅色是賣得比成本低；「沒有成本」的先照正常業績算，到進貨表補成本後會自動重算。</div>' + table(d.deals).replace(/<tr>((?:(?!<\/tr>).)*低於成本)/g, '<tr style="background:#fde8e8;color:#a61b1b">$1') + '</div>' : '') +
       (d.history.length ? '<div class="box"><h3>每月歷史</h3>' + table(d.history.filter(function (r) { return r.some(String); })) + '</div>' : '');
     $('rmb').onclick = function () { var m = $('rm').value.trim().replace(/-/g, '/'); if (!/^\d{4}\/\d{1,2}$/.test(m)) { toast('請填例如 2026/11'); return; } DRAW.report(m); };
   }
@@ -1574,10 +1598,10 @@ h4{font-size:14.5px}
       main().innerHTML = head('我的獎金', esc(d.month)) + (d.found ? '<div class="cards">' + card('底薪', d.base || '—', '') + card('本月毛利獎金（預估）', d.bonus, d.how) + '</div>' : '<div class="box">月報裡沒有找到「' + esc(d.name) + '獎金」這一列，請店主確認帳號姓名。</div>');
       return;
     }
-    var pct = d.next ? Math.min(100, Math.round(d.count / (d.count + d.next) * 100)) : 100;
+    var pct = d.next ? Math.min(100, Math.round((d.tierCount == null ? d.count : d.tierCount) / ((d.tierCount == null ? d.count : d.tierCount) + d.next) * 100)) : 100;
     main().innerHTML = head('我的業績', esc(d.month)) +
-      '<div class="hero"><div class="k">本月已賣出</div><div class="v">' + d.count + ' 件</div><div class="bar"><i style="width:' + pct + '%"></i></div><div class="n">' + (d.next ? '再賣 ' + d.next + ' 件進入下一級（每件 ' + d.nextPer + ' 元）' : '已經是最高級距') + '</div></div>' +
-      '<div class="cards">' + card('預估獎金', money(d.amount), '分段累進計算') + card('今天賣出', d.today + ' 件', '直播代客下單＋門市') + '</div>' +
+      '<div class="hero"><div class="k">本月已賣出</div><div class="v">' + d.count + ' 件</div><div class="bar"><i style="width:' + pct + '%"></i></div><div class="n">' + (d.regular != null ? '正常 ' + d.regular + ' 件、降價 ' + d.cut + ' 件、特惠 ' + d.low + ' 件、長靴 ' + d.boots + ' 雙<br>' : '') + (d.next ? '再賣 ' + d.next + ' 件進入下一級（每件 ' + d.nextPer + ' 元）' : '已經是最高級距') + '</div></div>' +
+      '<div class="cards">' + card('預估獎金', money(d.amount), d.regular != null ? '正常件分段累進；降價每件 ' + d.cutPer + '、特惠每件 ' + d.lowPer + '、長靴每雙 ' + d.bootsPer : '分段累進計算') + card('今天賣出', d.today + ' 件', '直播代客下單＋門市') + '</div>' +
       '<div class="box"><h3>獎金級距</h3>' + d.tiers.map(function (t, i) { return '<div class="li' + (i === d.tier ? ' pink' : '') + '"><span>' + t.from + '～' + (t.to || '以上') + ' 件</span><span>每件 ' + t.per + ' 元' + (i === d.tier ? '　← 目前' : '') + '</span></div>'; }).join('') + '</div>' +
       (d.link ? '<div class="box inrow"><span style="flex:1">我的連結 ' + esc(d.link) + '</span><button class="btn dark" id="mylink">複製</button></div>' : '');
     if ($('mylink')) $('mylink').onclick = function () { copyText('https://' + d.link).then(function () { toast('已複製'); }); };
@@ -1719,3 +1743,4 @@ h4{font-size:14.5px}
 </script>
 </body>
 </html>
+ㄒ
