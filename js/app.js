@@ -1288,7 +1288,8 @@
       var d = document.createElement('div'); d.className = 's-item';
       d.innerHTML = '<input class="s-sku" list="sSkus" placeholder="貨號" maxlength="20" autocapitalize="characters"><select class="s-label"><option value="">先填貨號</option></select>' +
         '<input class="s-qty" type="number" min="1" max="20" value="1" inputmode="numeric"><button type="button" class="link s-del" aria-label="刪除">✕</button>' +
-        '<input class="s-price" type="number" min="1" inputmode="numeric" placeholder="主播優惠價／每件（選填）" style="grid-column:1 / 3">' +
+        '<input class="s-price" type="number" min="1" inputmode="numeric" placeholder="改價／每件（沒改價就空白）" aria-label="改價，每件的價錢" style="grid-column:1 / 4">' +
+        '<label class="agree" style="grid-column:1 / -1"><input type="checkbox" class="s-clear"> <span>這件是出清</span></label>' +
         '<label class="agree s-pre" style="grid-column:1 / -1" hidden><input type="checkbox" class="s-topre"> <span>這件改成預購（不扣現貨，跟預購一起到貨再寄）</span></label>' +
         '<small class="s-info"></small>';
       box.appendChild(d);
@@ -1299,7 +1300,8 @@
       g.innerHTML = '<div class="s-ghead"><b>' + (n === 1 ? '第 1 位主播' : '併單：第 ' + n + ' 位主播') + '</b>' + (n > 1 ? '<button type="button" class="link s-gdel">移除這區</button>' : '') + '</div>' +
         '<div class="two"><label>哪位主播的客人<select class="s-ref"><option value="">請選擇</option>' + staffOpts + '<option value="-">不算主播（門市／一般）</option></select></label>' +
         '<label class="agree" style="align-self:end"><input type="checkbox" class="s-live"> <span>用直播價（勾了就用直播價，不管今天有沒有直播；沒設定直播價的照原價）</span></label></div>' +
-        '<div class="s-items"></div><button type="button" class="btn ghost block s-addrow">＋ 再加一件</button>';
+        '<small class="muted">單件降價或出清填「改價」，填每件的價錢。同款 3 色以上一起買，按「＋ 包色」填總價。</small><div class="s-items"></div><div class="s-packs"></div>' +
+        '<div class="two" style="gap:8px"><button type="button" class="btn ghost block s-addrow">＋ 再加一件</button><button type="button" class="btn ghost block s-addpack">＋ 包色</button></div>';
       groups.appendChild(g);
       addRow(g.querySelector('.s-items'));
       return g;
@@ -1317,6 +1319,33 @@
       var shop = p.shopPrice || p.price;
       info.textContent = p.name + '｜' + (p.shopList ? '優惠價 ' + money(shop) + '（原價 ' + money(p.shopList) + '）' : '原價 ' + money(shop)) + (p.livePrice ? '｜直播價 ' + money(p.livePrice) : '');
     }
+    // 包色：同款勾幾個顏色（各 1 件）、填總價，系統自己平均；之前包色的補色不限幾色
+    function addPack(g) {
+      var d = document.createElement('div'); d.className = 's-pack'; d.style.cssText = 'border:1px solid var(--line,#e5d9d3);border-radius:10px;padding:10px;margin:8px 0';
+      d.innerHTML = '<div class="s-ghead"><b>包色</b><button type="button" class="link s-pdel">移除</button></div>' +
+        '<input class="p-sku" list="sSkus" placeholder="貨號" maxlength="20" autocapitalize="characters" aria-label="包色的貨號"><small class="p-info"></small><div class="p-vars"></div>' +
+        '<input class="p-total" type="number" min="1" inputmode="numeric" placeholder="包色總價（全部加起來）" aria-label="包色總價" style="margin-top:8px"><b class="p-avg" style="display:block;margin:6px 0" aria-live="polite"></b>' +
+        '<label class="agree"><input type="checkbox" class="p-refill"> <span>之前包色的補色（可以只有 1、2 色，用當初包色的每件價錢）</span></label>';
+      g.querySelector('.s-packs').appendChild(d); return d;
+    }
+    function fillPack(d) {
+      var p = bySku(d.querySelector('.p-sku').value.trim()), info = d.querySelector('.p-info'), box = d.querySelector('.p-vars');
+      if (!p) { box.innerHTML = ''; info.textContent = d.querySelector('.p-sku').value.trim() ? '找不到這個貨號' : ''; d.dataset.sku = ''; return; }
+      if (d.dataset.sku === p.sku) return;
+      d.dataset.sku = p.sku;
+      var shop = p.shopPrice || p.price;
+      info.textContent = p.name + '｜原價 ' + money(shop) + (p.livePrice ? '｜直播價 ' + money(p.livePrice) : '');
+      box.innerHTML = p.variants.map(function (v) {
+        var s = vStatus(p, v); if (s.mode === 'off') return '';
+        return '<label class="agree"><input type="checkbox" class="p-var" value="' + esc(v.label) + '" data-color="' + esc(v.color || v.label) + '" data-mode="' + s.mode + '"' + (s.mode === 'soldout' ? ' disabled' : '') + '> <span>' + esc(v.label) + '（' + (s.mode === 'stock' ? '現貨 ' + s.qty : s.mode === 'soldout' ? '售完' : '預購') + '）</span></label>';
+      }).join('');
+    }
+    function packOf(d) {
+      var vs = [].filter.call(d.querySelectorAll('.p-var'), function (x) { return x.checked; }), colors = {};
+      vs.forEach(function (x) { colors[x.dataset.color] = 1; });
+      return { sku: d.dataset.sku || '', typed: d.querySelector('.p-sku').value.trim(), vars: vs, colors: Object.keys(colors).length, total: d.querySelector('.p-total').value.trim(), refill: d.querySelector('.p-refill').checked };
+    }
+    function updPack(d) { var k = packOf(d), n = k.vars.length; d.querySelector('.p-avg').textContent = n ? '共 ' + n + ' 件' + (+k.total > 0 ? '，平均每件 ' + money(Math.round(+k.total / n * 10) / 10) : '') : ''; }
     // 選到現貨規格才出現「這件改成預購」（小魚 12-19 要的：有現貨也能當預購賣）
     function rowMode(row) {
       var p = bySku(row.querySelector('.s-sku').value.trim()), label = row.querySelector('.s-label').value;
@@ -1339,6 +1368,7 @@
         var m = vStatus(p, v).mode; if (m === 'stock' && row.querySelector('.s-topre') && row.querySelector('.s-topre').checked) m = 'preorder';
         if (m === 'stock') st = true; else if (m === 'preorder') pre = true;
       });
+      [].forEach.call(groups.querySelectorAll('.p-var'), function (x) { if (x.checked) { if (x.dataset.mode === 'stock') st = true; else pre = true; } });
       if (tempRows().some(function (r) { return r.name; })) st = true; // 臨時商品在店裡，當現貨
       return st && pre;
     }
@@ -1361,12 +1391,16 @@
       document.getElementById('sShip').hidden = !show;
       var h = document.getElementById('sShipHint'); if (h) h.hidden = !show;
     }
+    function onPack(e) { var d = e.target.closest('.s-pack'); if (!d) return; if (e.target.classList.contains('p-sku')) fillPack(d); updPack(d); }
+    groups.addEventListener('change', onPack); groups.addEventListener('input', onPack);
     groups.addEventListener('change', function (e) { var row = e.target.closest('.s-item'); if (e.target.classList.contains('s-sku')) fill(row); if (row && !e.target.classList.contains('s-topre')) updPre(row); updShip(); });
     form.addEventListener('change', function (e) { if (e.target.name === 'pickup') updShip(); });
     groups.addEventListener('input', function (e) { if (e.target.classList.contains('s-sku') && bySku(e.target.value.trim())) { fill(e.target.closest('.s-item')); updPre(e.target.closest('.s-item')); } });
     groups.addEventListener('click', function (e) {
       var t = e.target;
       if (t.classList.contains('s-addrow')) addRow(t.closest('.s-group').querySelector('.s-items'));
+      else if (t.classList.contains('s-addpack')) addPack(t.closest('.s-group')).querySelector('.p-sku').focus();
+      else if (t.classList.contains('s-pdel')) { t.closest('.s-pack').remove(); reqId = ''; }
       else if (t.classList.contains('s-del')) { var box = t.closest('.s-items'); if (box.children.length > 1) t.closest('.s-item').remove(); }
       else if (t.classList.contains('s-gdel')) t.closest('.s-group').remove();
       updShip();
@@ -1407,18 +1441,30 @@
     bindMergeCheck(form, function () { return { staff: true, staffName: a.who, pass: a.pass, phone: form.elements.phone.value.replace(/[\s-]/g, '') }; }, function () { return null; });
     form.addEventListener('submit', function (e) {
       e.preventDefault();
-      var f = form.elements, items = [], bad = '', refs = [];
+      var f = form.elements, items = [], packs = {}, bad = '', refs = [];
       [].forEach.call(groups.children, function (g, gi) {
         var refSel = g.querySelector('.s-ref').value, live = g.querySelector('.s-live').checked, count = 0;
         [].forEach.call(g.querySelectorAll('.s-item'), function (row) {
           var sku = row.querySelector('.s-sku').value.trim(), label = row.querySelector('.s-label').value, qty = +row.querySelector('.s-qty').value;
-          var pr = row.querySelector('.s-price') ? row.querySelector('.s-price').value.trim() : '';
+          var clr = row.querySelector('.s-clear').checked, pr = row.querySelector('.s-price') ? row.querySelector('.s-price').value.trim() : '';
           if (!sku) return;
           var p = bySku(sku);
           if (!p) bad = bad || '找不到貨號 ' + sku;
           else if (!label) bad = bad || '#' + p.sku + ' 還沒選規格';
-          else if (pr !== '' && !(/^\d+$/.test(pr) && +pr > 0)) bad = bad || '#' + p.sku + ' 的主播優惠價請填數字（每件的價錢）';
-          else { var it = { sku: p.sku, label: label, qty: qty, ref: refSel === '-' ? '' : refSel, live: live }; if (pr !== '') it.price = +pr; var tp = row.querySelector('.s-topre'); if (tp && tp.checked && !tp.closest('.s-pre').hidden) it.pre = true; items.push(it); count++; }
+          else if (clr && pr === '') bad = bad || '#' + p.sku + ' 勾了出清，請在「改價」填出清的價錢（每件）';
+          else if (pr !== '' && !(/^\d+$/.test(pr) && +pr > 0)) bad = bad || '#' + p.sku + ' 的改價請填數字（每件的價錢）';
+          else { var it = { sku: p.sku, label: label, qty: qty, ref: refSel === '-' ? '' : refSel, live: live }; if (pr !== '') it.price = +pr; if (clr) it.clear = true; var tp = row.querySelector('.s-topre'); if (tp && tp.checked && !tp.closest('.s-pre').hidden) it.pre = true; items.push(it); count++; }
+        });
+        [].forEach.call(g.querySelectorAll('.s-pack'), function (d, pi) {
+          var k = packOf(d), id = 'p' + gi + '_' + pi;
+          if (!k.typed && !k.total) return;
+          if (!k.sku) bad = bad || '包色找不到貨號 ' + k.typed;
+          else if (!k.vars.length) bad = bad || '#' + k.sku + ' 包色還沒勾顏色';
+          else if (!/^\d+$/.test(k.total) || !(+k.total > 0)) bad = bad || '#' + k.sku + ' 請填包色總價';
+          else {
+            k.vars.forEach(function (x) { items.push({ sku: k.sku, label: x.value, qty: 1, ref: refSel === '-' ? '' : refSel, live: live, pack: id }); count++; });
+            packs[id] = { total: +k.total, refill: k.refill };
+          }
         });
         if (count && !refSel) bad = bad || '第 ' + (gi + 1) + ' 區還沒選是哪位主播的客人';
         if (count && refSel && refSel !== '-' && refs.indexOf(refSel) < 0) refs.push(refSel);
@@ -1441,7 +1487,7 @@
       if (bad) { err.textContent = bad; return; }
       if (!reqId) reqId = 'S' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
       var btn = document.getElementById('sBtn'); btn.disabled = true; btn.textContent = '送出中…'; err.textContent = '';
-      memberApi({ action: 'staff_order', staffName: a.who, pass: a.pass, requestId: reqId, customer: c, items: items, ref: refs.join('、'), perItem: true, pickup: pickup ? 'store' : '', payAtStore: payAtStore, merge: !pickup && f.merge ? f.merge.value : '', coupon: f.coupon.value.trim().toUpperCase(), shipTogether: pickup || document.getElementById('sShip').hidden ? 'together' : f.ship.value, useCredit: !!(f.creditAmount && f.creditAmount.value.trim()), creditAmount: f.creditAmount ? f.creditAmount.value.trim() : '' })
+      memberApi({ action: 'staff_order', staffName: a.who, pass: a.pass, requestId: reqId, customer: c, items: items, packs: packs, ref: refs.join('、'), perItem: true, pickup: pickup ? 'store' : '', payAtStore: payAtStore, merge: !pickup && f.merge ? f.merge.value : '', coupon: f.coupon.value.trim().toUpperCase(), shipTogether: pickup || document.getElementById('sShip').hidden ? 'together' : f.ship.value, useCredit: !!(f.creditAmount && f.creditAmount.value.trim()), creditAmount: f.creditAmount ? f.creditAmount.value.trim() : '' })
         .then(function (res) {
           btn.disabled = false; btn.textContent = '成立訂單';
           if (!res.ok) { err.textContent = res.error; if (/密碼/.test(res.error || '')) localStorage.removeItem(STAFF_KEY); return; }
